@@ -1,6 +1,6 @@
 id=ssq_cleaner
 name=SSQ清理
-version=1.1
-versionCode=110
+version=1.2
+versionCode=120
 author=声声柒
 description=SSQ清理：单应用深度清理（保留账号聊天）、卸载残留、模块垃圾、底层垃圾、全局清理；新增文件清理（图片/视频/大文件/压缩包/文档/安装包）；后台异步任务+扫描缓存不卡；扁平 WebUI；版本更新直达官网下载；加入频道 @SSQDL；卸载零残留。
