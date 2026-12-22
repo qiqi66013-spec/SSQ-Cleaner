@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SSQ清理</title>
+<meta name="ssq-version" content="1.1">
+<script>window.__ssqErrors=[];window.addEventListener("error",function(e){try{window.__ssqErrors.push(String(e.message||e.error||e));}catch(x){}});window.addEventListener("unhandledrejection",function(e){try{window.__ssqErrors.push("rej:"+String(e.reason||e));}catch(x){}});</script>
+<style>
+:root{
+  --bg:#f2f3f5; --card:#ffffff; --text:#17181a; --muted:#8b9098; --line:#eceef1; --soft:#f7f8fa;
+  --green:#6fcf97; --green-deep:#4fae78; --green-soft:#eef8f2; --green-line:#cfeeda;
+  --red:#ff5a5f; --amber:#ff9f0a;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:-apple-system,"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;font-size:13px;line-height:1.45}
+#app{max-width:560px;margin:0 auto;padding:10px 10px 18px}
+header{display:flex;align-items:center;justify-content:space-between;padding:4px 2px 10px;gap:8px}
+.brand{display:flex;align-items:baseline;gap:6px;min-width:0}
+h1{font-size:21px;font-weight:800;margin:0;letter-spacing:.3px;white-space:nowrap}
+.ver{font-size:10.5px;color:var(--muted);font-weight:600}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--green);flex:none;box-shadow:0 0 0 3px rgba(111,207,151,.18)}
+.dot.busy{background:var(--amber);box-shadow:0 0 0 3px rgba(255,159,10,.15)}
+.card{background:var(--card);border-radius:16px;padding:12px;margin-bottom:9px}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.card-head h2{margin:0;font-size:14.5px;font-weight:800}
+.count{font-size:11px;color:var(--muted);font-weight:600;margin-left:2px}
+.pill{appearance:none;border:1px solid var(--line);background:#fff;color:#55606d;border-radius:999px;padding:5px 10px;font-size:11px;font-weight:700;font-family:inherit;white-space:nowrap}
+.pill:active{background:var(--soft)}
+.pill.active{border-color:var(--green-line);background:var(--green-soft);color:var(--green-deep)}
+.pill:disabled{opacity:.45}
+.summary{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.summary>div{min-width:0}
+.sum-label{font-size:12px;color:#3b3f46;font-weight:700}
+.sum-big{font-size:22px;font-weight:800;line-height:1.25;letter-spacing:.2px}
+.sum-meta{font-size:10.5px;color:var(--muted);margin-top:2px;line-height:1.45}
+button.outline-green{appearance:none;border:1px solid var(--green-line);background:var(--green-soft);color:var(--green-deep);border-radius:12px;padding:9px 12px;font-size:13px;font-weight:800;font-family:inherit;white-space:nowrap}
+button.outline-green:active{background:#e2f4ea}
+button.green{appearance:none;border:1px solid var(--green);background:var(--green);color:#fff;border-radius:12px;padding:9px 5px;font-size:12px;font-weight:800;font-family:inherit;width:100%;white-space:nowrap}
+button.green:active{background:#5cbb85}
+button:disabled{opacity:.5}
+.btn-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.search{width:100%;margin:0 0 4px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--soft);padding:0 10px;font-size:12px;font-family:inherit;color:var(--text);outline:none}
+.search:focus{border-color:var(--green-line);background:#fff}
+.list{max-height:242px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.row{display:flex;align-items:center;gap:9px;padding:7px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.row:last-child{border-bottom:0}
+.row.static{cursor:default}
+.row-main{flex:1 1 auto;min-width:0}
+.app-name{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app-pkg,.row-sub{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.row-size{font-size:11.5px;font-weight:800;color:var(--green-deep);white-space:nowrap;flex:none}
+.row-size.zero{color:#b8bdc4}
+.app-ico{width:30px;height:30px;border-radius:8px;background:var(--soft);display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden;font-weight:800;font-size:13px;color:#7a828d}
+.app-ico img{width:100%;height:100%;object-fit:contain;display:block}
+.app-ico.lg{width:36px;height:36px;border-radius:10px;font-size:15px}
+.empty{color:var(--muted);font-size:12px;padding:8px 2px}
+.hint{font-size:10.5px;color:var(--muted);margin-top:7px;line-height:1.5}
+.opt-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:12.5px;font-weight:700}
+.opt-row:last-of-type{border-bottom:0}
+.f-row input.f-check{width:17px;height:17px;margin:0;flex:none;accent-color:var(--green)}
+.f-row{gap:8px}
+.switch{position:relative;display:inline-block;width:42px;height:25px;flex:none}
+.switch input{opacity:0;width:0;height:0;position:absolute}
+.switch i{position:absolute;inset:0;background:#e2e5e9;border-radius:999px;transition:background .15s}
+.switch i:after{content:"";position:absolute;left:2px;top:2px;width:21px;height:21px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.switch input:checked + i{background:var(--green)}
+.switch input:checked + i:after{transform:translateX(17px)}
+.banner{margin:0 0 8px;padding:9px 10px;border-radius:12px;font-size:12px;background:#fff7e6;color:#8a5a00;border:1px solid #ffe2a8;word-break:break-word}
+.banner.error{background:#fff0f0;color:#a32626;border-color:#ffd0d0}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.36);display:flex;align-items:flex-end;justify-content:center;z-index:80}
+.overlay.hidden{display:none}
+.sheet{width:100%;max-width:560px;max-height:92%;overflow-y:auto;background:#fff;border-radius:18px 18px 0 0;padding:14px 14px 16px}
+.sheet-head{display:flex;align-items:center;gap:9px;margin-bottom:10px}
+.sheet-title{font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon-btn{appearance:none;border:0;background:var(--soft);color:#6d747e;border-radius:999px;width:26px;height:26px;font-size:12px;font-weight:800;flex:none;margin-left:auto}
+.kv-row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12.5px}
+.kv-row:last-child{border-bottom:0}
+.kv-row .g{color:var(--green-deep);font-weight:800}
+.note{background:var(--green-soft);border:1px solid var(--green-line);color:#3f7e5c;border-radius:12px;padding:9px 10px;font-size:11.5px;line-height:1.55;margin:8px 0}
+.note.warn{background:#fff7e6;border-color:#ffe2a8;color:#8a5a00}
+.sheet-btns{display:flex;gap:8px;margin-top:10px;position:sticky;bottom:-2px;background:#fff;padding:6px 0 2px}
+.sheet-btns button{flex:1 1 0;appearance:none;border-radius:12px;padding:11px 8px;font-size:13px;font-weight:800;font-family:inherit;border:1px solid var(--line);background:#fff;color:#55606d}
+.sheet-btns button.green{border-color:var(--green);background:var(--green);color:#fff}
+.sheet-btns button.danger{border-color:#ffd0d0;background:#fff1f1;color:#d64545}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:rgba(23,24,26,.92);color:#fff;padding:9px 14px;border-radius:999px;font-size:12px;font-weight:600;z-index:99;max-width:86%;text-align:center;opacity:0;transition:opacity .18s;pointer-events:none}
+.toast.show{opacity:1}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand"><h1>SSQ清理</h1><span id="verTag" class="ver">v1.1</span></div>
+    <span id="statusDot" class="dot" title="状态"></span>
+  </header>
+  <div id="banner" class="banner hidden"></div>
+
+  <section class="card">
+    <div class="card-head"><h2>概览</h2><button id="rescanBtn" class="pill" type="button">重新扫描</button></div>
+    <div class="summary">
+      <div>
+        <div class="sum-label">可清理</div>
+        <div id="sumTotal" class="sum-big">—</div>
+        <div id="sumMeta" class="sum-meta">等待扫描</div>
+      </div>
+      <button id="quickCleanBtn" class="outline-green" type="button">全局清理</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>应用清理<span id="appCount" class="count">(0)</span></h2><button id="allAppsBtn" class="pill" type="button">全部应用</button></div>
+    <input id="appSearch" class="search" type="search" placeholder="搜索应用名 / 包名" autocomplete="off">
+    <div id="appList" class="list"><div class="empty">扫描中…</div></div>
+    <div class="hint">点击应用深度清理；保留登录账号、聊天记录与应用数据</div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>卸载残留<span id="resCount" class="count">(0)</span></h2><button id="cleanResBtn" class="pill" type="button">清理全部</button></div>
+    <div id="resList" class="list"><div class="empty">扫描中…</div></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>模块残留<span id="modCount" class="count">(0)</span></h2><button id="cleanModBtn" class="pill" type="button">清理安全项</button></div>
+    <div id="modList" class="list"><div class="empty">扫描中…</div></div>
+    <div class="hint">候选项为带模块特征、且未安装的旧模块数据目录（逐个确认）；卸载本模块自动抹除自身全部痕迹</div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>底层垃圾<span id="llCount" class="count">(0)</span></h2><button id="cleanLlBtn" class="pill" type="button">清理底层</button></div>
+    <div id="llList" class="list"><div class="empty">扫描中…</div></div>
+    <div class="hint">含 ANR / tombstone / DropBox / 系统日志 / 媒体缩略图 / 临时文件；清理后清空 logcat 并释放内核缓存</div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>文件清理<span id="fileCount" class="count"></span></h2><button id="scanFilesBtn" class="pill" type="button">扫描文件</button></div>
+    <div id="fileCats" class="list"><div class="empty">点「扫描文件」查找 图片 / 视频 / 大文件 / 压缩包 / 文档 / 安装包</div></div>
+    <div id="fileHint" class="hint">仅手动勾选清理，不参与全局清理；不扫描 Android/ 与隐藏目录，删除不可恢复</div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>设置</h2><button id="resetOptsBtn" class="pill" type="button">恢复默认</button></div>
+    <div class="opt-row"><span>清理外部缓存</span><label class="switch"><input id="optExt" type="checkbox"><i></i></label></div>
+    <div class="opt-row"><span>清理日志与临时文件</span><label class="switch"><input id="optLogs" type="checkbox"><i></i></label></div>
+    <div class="opt-row"><span>单应用清理前停止应用</span><label class="switch"><input id="optStop" type="checkbox"><i></i></label></div>
+    <div class="opt-row"><span>显示系统应用</span><label class="switch"><input id="optSys" type="checkbox"><i></i></label></div>
+    <div class="btn-grid">
+      <button id="quickCleanBtn2" class="green" type="button">全局清理</button>
+      <button id="updateBtn" class="green" type="button">版本更新</button>
+      <button id="channelBtn" class="green" type="button">加入频道</button>
+      <button id="refreshBtn" class="green" type="button">刷新</button>
+    </div>
+  </section>
+</div>
+
+<div id="overlay" class="overlay hidden"><div id="sheet" class="sheet"></div></div>
+<div id="toast" class="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+  var WEBUI_SH = window.SSQ_CLEANER_WEBUI_SH || "/data/adb/modules/ssq_cleaner/webui.sh";
+  var DATA_DIR = window.SSQ_CLEANER_DATA || "/data/adb/ssq_cleaner";
+  var DEMO = /(?:\?|&)demo=1(?:&|$)/.test(location.search);
+  var VER = "1.1";
+  var OFFICIAL_URL = "https://qiqi66013-spec.github.io/ClickFloat/#ssqcleaner";
+  var FILE_CATS = { images: "图片", videos: "视频", big: "大文件", archives: "压缩包", docs: "文档", apks: "安装包" };
+  var FILE_CAT_ORDER = ["images", "videos", "big", "archives", "docs", "apks"];
+  var FILE_HINT_DEFAULT = "仅手动勾选清理，不参与全局清理；不扫描 Android/ 与隐藏目录，删除不可恢复";
+
+  var st = {
+    opts: { ext: "1", logs: "1", stop: "1", showSys: "0" },
+    apps: [], residual: [], modsSys: [], modsCand: [], ll: [],
+    files: { loaded: false, cats: [], files: {}, meta: { count: 0, kb: 0 } },
+    filesScanning: false,
+    scanning: false, busy: false, pendingScan: false
+  };
+
+  function el(id){ return document.getElementById(id); }
+  function esc(s){
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function fmtKB(kb){
+    kb = Number(kb) || 0;
+    if (kb <= 0) return "0 B";
+    if (kb < 1024) return kb + " KB";
+    var mb = kb / 1024;
+    if (mb < 1024) return (mb >= 100 ? mb.toFixed(0) : mb.toFixed(1)) + " MB";
+    return (mb / 1024).toFixed(2) + " GB";
+  }
+  function parseKV(out){
+    var kv = {};
+    String(out || "").split(/\r?\n/).forEach(function(line){
+      var i = line.indexOf("=");
+      if (i > 0) kv[line.slice(0, i).trim()] = line.slice(i + 1);
+    });
+    return kv;
+  }
+  function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+
+  var chain = Promise.resolve();
+  function rootExec(cmd, timeoutMs){
+    if (DEMO) return Promise.resolve({ code: 0, out: "ok=1\n", err: "" });
+    return new Promise(function(resolve, reject){
+      if (!window.ksu || typeof window.ksu.exec !== "function") {
+        reject(new Error("请在 KernelSU 管理器的 WebUI 中打开这个页面"));
+        return;
+      }
+      var name = "__ssqc_" + Date.now() + "_" + Math.floor(Math.random() * 1e9);
+      var done = false;
+      var timer = window.setTimeout(function(){
+        if (done) return;
+        done = true;
+        try { delete window[name]; } catch (e) {}
+        resolve({ code: 124, out: "", err: "timeout" });
+      }, timeoutMs || 30000);
+      window[name] = function(code, out, err){
+        if (done) return;
+        done = true;
+        window.clearTimeout(timer);
+        try { delete window[name]; } catch (e) {}
+        resolve({ code: typeof code === "number" ? code : 0, out: out || "", err: err || "" });
+      };
+      try {
+        window.ksu.exec(cmd, name);
+      } catch (e) {
+        done = true;
+        window.clearTimeout(timer);
+        try { delete window[name]; } catch (x) {}
+        reject(e);
+      }
+    });
+  }
+  function shell(args, timeoutMs){
+    if (DEMO) {
+      var dp = chain.then(function(){ return Promise.resolve(demoShell(args)); });
+      chain = dp.then(function(){}, function(){});
+      return dp;
+    }
+    var p = chain.then(function(){ return rootExec("sh " + WEBUI_SH + " " + args, timeoutMs); });
+    chain = p.then(function(){}, function(){});
+    return p;
+  }
+  function readDataFile(name, timeoutMs){
+    var p = chain.then(function(){ return rootExec("cat " + DATA_DIR + "/" + name + " 2>/dev/null", timeoutMs || 6000); });
+    chain = p.then(function(){}, function(){});
+    return p;
+  }
+
+  // 长任务统一走后台 worker：task-start 立即返回，随后只读取状态/结果文件
+  async function runTask(kind, args, onProgress){
+    var r = await shell("task-start " + kind + (args ? " " + args : ""), 8000);
+    var kv = parseKV(r && r.out ? r.out : "");
+    if (kv.ok !== "1") return { error: true, message: kv.err || "任务启动失败" };
+    if (kv.busy === "1") return { busy: true };
+    var polls = 0;
+    while (polls < 3600) {
+      polls++;
+      await sleep(150);
+      var raw;
+      if (DEMO) raw = (await shell("task-status", 5000)).out || "";
+      else raw = (await readDataFile("task.kv", 5000)).out || "";
+      var s = parseKV(raw);
+      if (onProgress) { try { onProgress(s); } catch (e) {} }
+      if (s.state === "done") {
+        var out;
+        if (DEMO) out = (await shell("task-result", 12000)).out || "";
+        else out = (await readDataFile("task.out", 12000)).out || "";
+        return { done: true, out: out, status: s };
+      }
+      if (s.state === "error" || s.state === "idle") {
+        return { error: true, message: s.text || (s.state === "idle" ? "任务未启动" : "任务失败") };
+      }
+    }
+    return { error: true, message: "任务超时" };
+  }
+
+  function banner(msg, kind){
+    var b = el("banner");
+    if (!msg) { b.className = "banner hidden"; b.textContent = ""; return; }
+    b.className = "banner" + (kind === "error" ? " error" : "");
+    b.textContent = msg;
+  }
+  var toastTimer = 0;
+  function showToast(msg){
+    var t = el("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(function(){ t.classList.remove("show"); }, 2400);
+  }
+  function openSheet(html){
+    el("sheet").innerHTML = html;
+    el("overlay").classList.remove("hidden");
+  }
+  function closeSheet(){
+    el("overlay").classList.add("hidden");
+    el("sheet").innerHTML = "";
+  }
+  function confirmSheet(title, bodyHtml, okLabel, onOk, danger){
+    openSheet(
+      '<div class="sheet-head"><div class="sheet-title">' + esc(title) + '</div></div>' +
+      '<div id="sheetBody">' + bodyHtml + '</div>' +
+      '<div class="sheet-btns"><button type="button" data-close="1">取消</button>' +
+      '<button type="button" class="' + (danger ? "danger" : "green") + '" id="sheetOkBtn">' + esc(okLabel || "确定") + '</button></div>'
+    );
+    var ok = el("sheetOkBtn");
+    if (ok) ok.addEventListener("click", function(){ closeSheet(); try { onOk(); } catch (e) {} });
+  }
+  function errorSheet(title, msg){
+    openSheet(
+      '<div class="sheet-head"><div class="sheet-title">' + esc(title) + '</div></div>' +
+      '<div class="note warn">' + esc(msg || "操作失败") + '</div>' +
+      '<div class="sheet-btns"><button type="button" class="green" data-close="1">关闭</button></div>'
+    );
+  }
+  async function runSimpleTask(title, kind, args, initialText){
+    openSheet(
+      '<div class="sheet-head"><div class="sheet-title">' + esc(title) + '</div></div>' +
+      '<div class="note" id="busyText">' + esc(initialText || "处理中…") + '</div>'
+    );
+    return await runTask(kind, args, function(s){
+      var b = el("busyText");
+      if (!b) return;
+      var t = (s && s.text) ? s.text : (initialText || "处理中");
+      var p = (s && s.progress) ? (" · " + s.progress + "%") : "";
+      b.textContent = t + p;
+    });
+  }
+
+  function appLetter(app){
+    var s = String((app && (app.label || app.pkg)) || "?").trim();
+    return (s.charAt(0) || "?").toUpperCase();
+  }
+  function appIcoHtml(app, extra){
+    var letter = esc(appLetter(app));
+    if (DEMO) return '<div class="app-ico ' + (extra || "") + '">' + letter + '</div>';
+    return '<div class="app-ico ' + (extra || "") + '" data-letter="' + letter + '"><img src="ksu://icon/' + esc(app.pkg) + '" alt=""></div>';
+  }
+  function wireIcons(root){
+    var imgs = root.querySelectorAll(".app-ico img");
+    for (var i = 0; i < imgs.length; i++) {
+      imgs[i].addEventListener("error", function(){
+        var p = this.parentNode;
+        if (!p) return;
+        p.textContent = p.getAttribute("data-letter") || "?";
+      });
+    }
+  }
+
+  function loadOpts(){
+    return shell("get-opts", 10000).then(function(r){
+      var kv = parseKV(r.out);
+      if (kv.ok === "1") {
+        st.opts = {
+          ext: kv.ext === "0" ? "0" : "1",
+          logs: kv.logs === "0" ? "0" : "1",
+          stop: kv.stop === "0" ? "0" : "1",
+          showSys: kv.showSys === "1" ? "1" : "0"
+        };
+      }
+    }).catch(function(){}).then(function(){ applyOptsUI(); });
+  }
+  function applyOptsUI(){
+    el("optExt").checked = st.opts.ext === "1";
+    el("optLogs").checked = st.opts.logs === "1";
+    el("optStop").checked = st.opts.stop === "1";
+    el("optSys").checked = st.opts.showSys === "1";
+    el("allAppsBtn").classList.toggle("active", st.opts.showSys === "1");
+    el("allAppsBtn").textContent = st.opts.showSys === "1" ? "全部应用 · 开" : "全部应用";
+  }
+
+  function parseApps(out){
+    var arr = [];
+    String(out || "").split(/\r?\n/).forEach(function(line){
+      var f = line.split("\t");
+      if (f[0] === "app" && f[1]) {
+        arr.push({
+          pkg: f[1], sys: f[2] === "1",
+          kb: Number(f[3]) || 0,
+          cacheKb: Number(f[4]) || 0,
+          extKb: Number(f[5]) || 0,
+          webKb: Number(f[6]) || 0,
+          thumbKb: Number(f[7]) || 0,
+          logKb: Number(f[8]) || 0,
+          label: f[1]
+        });
+      }
+    });
+    return arr;
+  }
+  var DEMO_LABELS = {
+    "com.coolapk.market": "酷安", "com.tencent.mm": "微信", "tv.danmaku.bili": "哔哩哔哩",
+    "mark.via": "Via", "com.byyoung.setting": "Scene"
+  };
+  function enrichApps(apps){
+    try {
+      if (DEMO) {
+        apps.forEach(function(a){ if (DEMO_LABELS[a.pkg]) a.label = DEMO_LABELS[a.pkg]; });
+        return;
+      }
+      var cands = [window.ksu, window.webui];
+      var names = apps.map(function(a){ return a.pkg; });
+      for (var i = 0; i < cands.length; i++) {
+        var k = cands[i];
+        if (!k || typeof k.getPackagesInfo !== "function") continue;
+        var infos = JSON.parse(k.getPackagesInfo(JSON.stringify(names)) || "[]");
+        if (!Array.isArray(infos)) continue;
+        var map = {};
+        infos.forEach(function(x){
+          if (x && x.packageName && x.appLabel) map[x.packageName] = String(x.appLabel);
+        });
+        var hit = 0;
+        apps.forEach(function(a){ if (map[a.pkg]) { a.label = map[a.pkg]; hit++; } });
+        if (hit) break;
+      }
+    } catch (e) {}
+  }
+  function parseRes(out){
+    var arr = [];
+    String(out || "").split(/\r?\n/).forEach(function(line){
+      var f = line.split("|");
+      if (f[0] === "residue" && f[1]) {
+        arr.push({ pkg: f[1], kb: Number(f[2]) || 0, paths: String(f[3] || "").split(";").filter(function(x){ return x; }) });
+      }
+    });
+    return arr;
+  }
+  function parseMods(out){
+    var sys = [], cand = [];
+    String(out || "").split(/\r?\n/).forEach(function(line){
+      var f = line.split("|");
+      if (f[0] === "mysys" && f[2]) sys.push({ type: f[1], name: f[2], kb: Number(f[3]) || 0 });
+      else if (f[0] === "cand" && f[2]) cand.push({ sig: f[1], name: f[2], kb: Number(f[3]) || 0 });
+    });
+    return { sys: sys, cand: cand };
+  }
+  function parseLL(out){
+    var arr = [];
+    String(out || "").split(/\r?\n/).forEach(function(line){
+      var f = line.split("|");
+      if (f[0] === "ll" && f[1]) arr.push({ path: f[1], kb: Number(f[2]) || 0 });
+    });
+    return arr;
+  }
+
+  function applyScanOutput(out){
+    var sec = { apps: [], residual: [], modules: [], lowlevel: [] };
+    var cur = "";
+    String(out || "").split(/\r?\n/).forEach(function(line){
+      if (!line) return;
+      if (line.charAt(0) === "@") { cur = line.slice(1); return; }
+      if (sec[cur]) sec[cur].push(line);
+    });
+    var apps = parseApps(sec.apps.join("\n"));
+    enrichApps(apps);
+    st.apps = apps;
+    st.residual = parseRes(sec.residual.join("\n"));
+    var mm = parseMods(sec.modules.join("\n"));
+    st.modsSys = mm.sys; st.modsCand = mm.cand;
+    st.ll = parseLL(sec.lowlevel.join("\n"));
+    banner("");
+    renderAll();
+  }
+
+  function sumApps(){ return st.apps.reduce(function(s, a){ return s + a.kb; }, 0); }
+  function sumRes(){ return st.residual.reduce(function(s, a){ return s + a.kb; }, 0); }
+  function sumModSys(){ return st.modsSys.reduce(function(s, a){ return s + a.kb; }, 0); }
+  function sumModCand(){ return st.modsCand.reduce(function(s, a){ return s + a.kb; }, 0); }
+  function sumLL(){ return st.ll.reduce(function(s, a){ return s + a.kb; }, 0); }
+  function sumBase(){ return sumApps() + sumRes() + sumModSys() + sumLL(); }
+
+  function renderSummary(){
+    el("sumTotal").textContent = fmtKB(sumBase());
+    el("sumMeta").innerHTML =
+      "缓存 " + fmtKB(sumApps()) + " · 残留 " + fmtKB(sumRes()) +
+      " · 模块 " + fmtKB(sumModSys()) + (st.modsCand.length ? "（候选 " + st.modsCand.length + "）" : "") +
+      " · 底层 " + fmtKB(sumLL());
+  }
+
+  function renderAppList(){
+    var box = el("appList");
+    var all = st.apps.slice().sort(function(a, b){
+      if (b.kb !== a.kb) return b.kb - a.kb;
+      return String(a.label).localeCompare(String(b.label));
+    });
+    var q = String(el("appSearch").value || "").trim().toLowerCase();
+    var list = all.filter(function(a){
+      if (!q) return true;
+      return String(a.label).toLowerCase().indexOf(q) >= 0 || String(a.pkg).toLowerCase().indexOf(q) >= 0;
+    });
+    el("appCount").textContent = "(" + all.length + ")";
+    if (!list.length) {
+      box.innerHTML = '<div class="empty">' + (all.length ? "没有匹配的应用" : "暂无应用数据，点重新扫描") + '</div>';
+      return;
+    }
+    box.innerHTML = list.map(function(a){
+      return '<div class="row app-row" data-kind="app" data-pkg="' + esc(a.pkg) + '">' +
+        appIcoHtml(a) +
+        '<div class="row-main"><div class="app-name">' + esc(a.label) + '</div><div class="app-pkg">' + esc(a.pkg) + '</div></div>' +
+        '<div class="row-size' + (a.kb > 0 ? "" : " zero") + '">' + fmtKB(a.kb) + '</div></div>';
+    }).join("");
+    wireIcons(box);
+  }
+
+  function resTags(paths){
+    var set = {};
+    (paths || []).forEach(function(p){
+      if (p.indexOf("/Android/obb/") >= 0) set.OBB = 1;
+      else if (p.indexOf("/Android/media/") >= 0) set.Media = 1;
+      else if (p.indexOf("/Android/data/") >= 0) set["外部"] = 1;
+      else if (p.indexOf("/data/app/") >= 0) set.APK = 1;
+      else set["数据"] = 1;
+    });
+    return Object.keys(set).join(" · ");
+  }
+  function renderResList(){
+    var box = el("resList");
+    el("resCount").textContent = "(" + st.residual.length + ")";
+    el("cleanResBtn").disabled = !st.residual.length;
+    if (!st.residual.length) { box.innerHTML = '<div class="empty">无卸载残留</div>'; return; }
+    box.innerHTML = st.residual.slice().sort(function(a, b){ return b.kb - a.kb; }).map(function(r){
+      return '<div class="row" data-kind="res" data-pkg="' + esc(r.pkg) + '" data-kb="' + r.kb + '">' +
+        '<div class="row-main"><div class="app-name">' + esc(r.pkg) + '</div><div class="row-sub">' + esc(resTags(r.paths)) + ' · 点击清理</div></div>' +
+        '<div class="row-size">' + fmtKB(r.kb) + '</div></div>';
+    }).join("");
+  }
+
+  function modTypeLabel(t){ return t === "broken" ? "损坏模块目录" : t; }
+  function renderModList(){
+    var box = el("modList");
+    var total = st.modsSys.length + st.modsCand.length;
+    el("modCount").textContent = "(" + total + ")";
+    el("cleanModBtn").disabled = !st.modsSys.length;
+    if (!total) { box.innerHTML = '<div class="empty">无模块残留</div>'; return; }
+    var html = "";
+    st.modsSys.forEach(function(m){
+      html += '<div class="row" data-kind="mod-sys" data-name="' + esc(m.name) + '" data-kb="' + m.kb + '">' +
+        '<div class="row-main"><div class="app-name">' + esc(m.name) + '</div><div class="row-sub">' + esc(modTypeLabel(m.type)) + ' · 点击清理</div></div>' +
+        '<div class="row-size">' + fmtKB(m.kb) + '</div></div>';
+    });
+    st.modsCand.forEach(function(m){
+      html += '<div class="row" data-kind="mod-cand" data-name="' + esc(m.name) + '" data-kb="' + m.kb + '">' +
+        '<div class="row-main"><div class="app-name">' + esc(m.name) + '</div><div class="row-sub">疑似已卸载模块数据（' + esc(m.sig) + '）· 点击确认清理</div></div>' +
+        '<div class="row-size">' + fmtKB(m.kb) + '</div></div>';
+    });
+    box.innerHTML = html;
+  }
+
+  function renderLLList(){
+    var box = el("llList");
+    el("llCount").textContent = "(" + st.ll.length + ")";
+    el("cleanLlBtn").disabled = !st.ll.length;
+    if (!st.ll.length) { box.innerHTML = '<div class="empty">无底层垃圾</div>'; return; }
+    box.innerHTML = st.ll.slice().sort(function(a, b){ return b.kb - a.kb; }).map(function(x){
+      return '<div class="row static"><div class="row-main"><div class="app-name" style="font-family:ui-monospace,Menlo,monospace;font-size:11.5px">' + esc(x.path) + '</div></div>' +
+        '<div class="row-size">' + fmtKB(x.kb) + '</div></div>';
+    }).join("");
+  }
+
+  function renderAll(){
+    renderSummary(); renderAppList(); renderResList(); renderModList(); renderLLList();
+  }
+
+  function setScanning(on){
+    st.scanning = !!on;
+    el("statusDot").classList.toggle("busy", !!on);
+  }
+
+  async function applyCache(){
+    try {
+      var out;
+      if (DEMO) out = (await shell("scan-cache", 5000)).out || "";
+      else out = (await readDataFile("scan.out", 6000)).out || "";
+      if (!out || !out.trim()) return false;
+      applyScanOutput(out);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  async function scanAll(silent, useCacheFirst){
+    if (st.busy) { st.pendingScan = true; return; }
+    st.busy = true;
+    setScanning(true);
+    el("rescanBtn").disabled = true;
+    var hadCache = false;
+    if (useCacheFirst) hadCache = await applyCache();
+    if (!silent && !hadCache) {
+      el("sumTotal").textContent = "扫描中…";
+      el("sumMeta").textContent = "准备扫描…";
+      el("appList").innerHTML = '<div class="empty">扫描中…</div>';
+      el("resList").innerHTML = '<div class="empty">扫描中…</div>';
+      el("modList").innerHTML = '<div class="empty">扫描中…</div>';
+      el("llList").innerHTML = '<div class="empty">扫描中…</div>';
+    }
+    try {
+      var r = await runTask("scan", st.opts.showSys === "1" ? "mode=all" : "mode=user", function(s){
+        var t = (s && s.text) ? s.text : "扫描中";
+        var p = (s && s.progress) ? (" · " + s.progress + "%") : "";
+        el("sumMeta").textContent = (hadCache ? "后台刷新：" : "扫描中：") + t + p;
+      });
+      if (r && r.done) {
+        if (String(r.out || "").indexOf("@apps") < 0 && String(r.out || "").indexOf("ok=0") === 0) {
+          throw new Error("读取应用列表失败");
+        }
+        applyScanOutput(r.out);
+      } else if (r && r.error) {
+        throw new Error(r.message || "扫描失败");
+      } else if (r && r.busy) {
+        showToast("已有任务在执行，请稍候");
+        if (hadCache || st.apps.length) renderAll();
+      }
+    } catch (e) {
+      if (hadCache || st.apps.length) {
+        renderAll();
+        showToast("扫描失败：" + (e && e.message ? e.message : e));
+      } else {
+        banner("扫描失败：" + (e && e.message ? e.message : e), "error");
+        el("sumTotal").textContent = "—";
+        el("sumMeta").textContent = "扫描失败，点重新扫描";
+        el("appList").innerHTML = '<div class="empty">扫描失败，点重新扫描</div>';
+        el("resList").innerHTML = '<div class="empty">—</div>';
+        el("modList").innerHTML = '<div class="empty">—</div>';
+        el("llList").innerHTML = '<div class="empty">—</div>';
+      }
+    }
+    st.busy = false;
+    setScanning(false);
+    el("rescanBtn").disabled = false;
+    if (st.pendingScan) { st.pendingScan = false; scanAll(true, false); }
+  }
+
+  function openAppSheet(pkg){
+    var app = st.apps.filter(function(a){ return a.pkg === pkg; })[0];
+    if (!app) { showToast("未找到该应用，请先刷新列表"); return; }
+    function row(label, kb, strong){
+      return '<div class="kv-row"><span>' + esc(label) + '</span><b' + (strong ? ' class="g"' : '') + '>' + fmtKB(kb) + '</b></div>';
+    }
+    openSheet(
+      '<div class="sheet-head">' + appIcoHtml(app, "lg") +
+      '<div class="row-main"><div class="sheet-title">' + esc(app.label) + '</div><div class="app-pkg">' + esc(pkg) + '</div></div>' +
+      '<button class="icon-btn" type="button" data-close="1">✕</button></div>' +
+      '<div id="sheetBody">' +
+      '<div class="note">按当前设置清理缓存、WebView 缓存、日志/临时文件与缩略图；<b>保留登录账号、聊天记录与应用数据</b>。</div>' +
+      row("应用缓存", app.cacheKb) +
+      row("WebView 缓存", app.webKb) +
+      row("日志 / 临时文件", app.logKb) +
+      row("缩略图", app.thumbKb) +
+      row("外部缓存", app.extKb) +
+      row("可清理合计", app.kb, true) +
+      '<div class="sheet-btns"><button type="button" data-close="1">取消</button>' +
+      '<button type="button" class="green" id="doCleanAppBtn">深度清理（保留数据）</button></div></div>'
+    );
+    wireIcons(el("sheet"));
+    var btn = el("doCleanAppBtn");
+    btn.addEventListener("click", async function(){
+      btn.disabled = true;
+      btn.textContent = "清理中…";
+      try {
+        var r = await runTask("clean-app", pkg + " ext=" + st.opts.ext + " logs=" + st.opts.logs + " stop=" + st.opts.stop, null);
+        if (r && r.done) {
+          var kv = parseKV(r.out);
+          if (kv.ok === "1") {
+            closeSheet();
+            showToast("已清理 " + fmtKB(kv.freed) + " · 账号与聊天记录已保留");
+            scanAll(true, false);
+            return;
+          }
+          var b = el("sheetBody");
+          if (b) b.insertAdjacentHTML("afterbegin", '<div class="banner error">' + esc(kv.err || "清理失败") + '</div>');
+        } else if (r && r.error) {
+          showToast(r.message || "清理失败");
+        } else if (r && r.busy) {
+          showToast("已有任务在执行，请稍候");
+        }
+      } catch (e) {
+        showToast("清理失败：" + (e && e.message ? e.message : e));
+      }
+      btn.disabled = false;
+      btn.textContent = "深度清理（保留数据）";
+    });
+  }
+
+  function confirmCleanResidual(pkg, kb){
+    confirmSheet("清理卸载残留",
+      '<div class="note warn">确认清理 <b>' + esc(pkg) + '</b> 的卸载残留？<br>将释放约 <b>' + fmtKB(kb) + '</b>，不影响其他应用。</div>',
+      "清理", async function(){
+        var r = await runSimpleTask("清理卸载残留", "clean-residual", pkg, "正在清理残留…");
+        if (r && r.done) {
+          var kv = parseKV(r.out);
+          if (kv.ok === "1") { closeSheet(); showToast("已清理残留 " + fmtKB(kv.freed)); scanAll(true, false); return; }
+          errorSheet("清理失败", kv.err || "清理失败");
+        } else errorSheet("清理失败", (r && r.message) || "清理失败");
+      }, true);
+  }
+
+  function confirmCleanModuleSys(kb){
+    confirmSheet("清理模块垃圾",
+      '<div class="note warn">将清理缺失 module.prop 的损坏模块目录（约 <b>' + fmtKB(kb) + '</b>）。<br>不会动待生效的模块更新（modules_update）和待卸载（remove）模块，也不会删除已安装模块。</div>',
+      "清理", async function(){
+        var r = await runSimpleTask("清理模块垃圾", "clean-module-junk", "", "正在清理模块垃圾…");
+        if (r && r.done) {
+          var kv = parseKV(r.out);
+          if (kv.ok === "1") { closeSheet(); showToast("已清理模块垃圾 " + fmtKB(kv.freed)); scanAll(true, false); return; }
+          errorSheet("清理失败", kv.err || "清理失败");
+        } else errorSheet("清理失败", (r && r.message) || "清理失败");
+      }, true);
+  }
+  function confirmCleanModuleCand(name, kb){
+    confirmSheet("清理疑似模块数据",
+      '<div class="note warn">确认删除 <b>/data/adb/' + esc(name) + '</b>（' + fmtKB(kb) + '）？<br>它带有已卸载模块的特征，请确认不是你在用的手动脚本数据。</div>',
+      "删除", async function(){
+        var r = await runSimpleTask("清理模块残留", "clean-module-cand", name, "正在清理模块残留…");
+        if (r && r.done) {
+          var kv = parseKV(r.out);
+          if (kv.ok === "1") { closeSheet(); showToast("已删除模块残留 " + fmtKB(kv.freed)); scanAll(true, false); return; }
+          errorSheet("清理失败", kv.err || "清理失败");
+        } else errorSheet("清理失败", (r && r.message) || "清理失败");
+      }, true);
+  }
+
+  function confirmCleanLL(){
+    confirmSheet("清理底层垃圾",
+      '<div class="note warn">将清理 ANR、tombstone、DropBox、系统日志、媒体缩略图与临时日志文件（约 <b>' + fmtKB(sumLL()) + '</b>），并清空 logcat、释放内核缓存。</div>',
+      "清理", async function(){
+        var r = await runSimpleTask("清理底层垃圾", "clean-lowlevel", "", "正在清理底层垃圾…");
+        if (r && r.done) {
+          var kv = parseKV(r.out);
+          if (kv.ok === "1") { closeSheet(); showToast("已清理底层垃圾 " + fmtKB(kv.freed)); scanAll(true, false); return; }
+          errorSheet("清理失败", kv.err || "清理失败");
+        } else errorSheet("清理失败", (r && r.message) || "清理失败");
+      }, true);
+  }
+
+  function runGlobalClean(){
+    if (st.busy) { showToast("后台扫描中，请稍候"); return; }
+    var total = sumBase();
+    if (total <= 0) {
+      showToast(st.modsCand.length ? "没有可全局清理项；疑似旧模块数据请手动确认" : "已经很干净了，没有可清理项");
+      return;
+    }
+    var body =
+      '<div class="note"><b>全局清理将一次完成：</b><br>' +
+      '应用缓存/日志 ' + fmtKB(sumApps()) + '<br>' +
+      '卸载残留 ' + fmtKB(sumRes()) + '<br>' +
+      '模块垃圾（安全项）' + fmtKB(sumModSys()) + '<br>' +
+      '底层垃圾 ' + fmtKB(sumLL()) + '<br><b>合计约 ' + fmtKB(total) + '</b></div>' +
+      '<div class="note">保留登录账号、聊天记录与应用数据；不会卸载应用；不碰 /data/local/tmp 里的 APK。' +
+      (st.modsCand.length ? '疑似旧模块数据（' + st.modsCand.length + ' 项）不参与全局清理，请在「模块残留」逐个确认。' : '') + '</div>';
+    confirmSheet("全局清理", body, "开始清理", async function(){
+      openSheet('<div class="sheet-head"><div class="sheet-title">全局清理中…</div></div><div class="note" id="busyText">准备清理…</div>');
+      var r = await runTask("clean-all", "ext=" + st.opts.ext + " logs=" + st.opts.logs, function(s){
+        var b = el("busyText");
+        if (!b) return;
+        b.textContent = ((s && s.text) ? s.text : "清理中") + ((s && s.progress) ? (" · " + s.progress + "%") : "");
+      });
+      if (r && r.done) {
+        var kv = parseKV(r.out);
+        if (kv.ok === "1") {
+          openSheet(
+            '<div class="sheet-head"><div class="sheet-title">全局清理完成</div></div>' +
+            '<div class="kv-row"><span><b>共释放</b></span><b class="g" style="font-size:16px">' + fmtKB(kv.freed) + '</b></div>' +
+            '<div class="kv-row"><span>应用缓存（' + esc(kv.apps || 0) + ' 个）</span><b>' + fmtKB(kv.appFreed) + '</b></div>' +
+            '<div class="kv-row"><span>卸载残留（' + esc(kv.residual || 0) + ' 项）</span><b>' + fmtKB(kv.resFreed) + '</b></div>' +
+            '<div class="kv-row"><span>模块垃圾（' + esc(kv.modules || 0) + ' 项）</span><b>' + fmtKB(kv.modFreed) + '</b></div>' +
+            '<div class="kv-row"><span>底层垃圾</span><b>' + fmtKB(kv.llFreed) + '</b></div>' +
+            '<div class="note">账号与聊天记录均已保留；logcat 已清空，内核缓存已释放；疑似旧模块数据未动。</div>' +
+            '<div class="sheet-btns"><button type="button" class="green" data-close="1">完成</button></div>'
+          );
+          showToast("全局清理完成，释放 " + fmtKB(kv.freed));
+        } else errorSheet("清理失败", kv.err || "执行失败");
+      } else errorSheet("清理失败", (r && r.message) || "执行失败");
+      scanAll(true, false);
+    });
+  }
+
+  function openChannel(){
+    var deep = "tg://resolve?domain=SSQDL";
+    var web = "https://t.me/SSQDL";
+    (async function(){
+      try {
+        var r = await rootExec("am start --user 0 -a android.intent.action.VIEW -d '" + deep + "'", 12000);
+        var text = ((r.out || "") + "\n" + (r.err || "")).trim();
+        var failed = !!(r.code && r.code !== 0) || /(Error:|Failed transaction|Permission Denial|unable to resolve|No activities found|Error type|Exception)/i.test(text);
+        if (!failed) return;
+      } catch (e) {}
+      try {
+        if (window.ksu_download && typeof window.ksu_download.openExternal === "function") {
+          window.ksu_download.openExternal(web);
+          return;
+        }
+      } catch (e) {}
+      try { window.open(web, "_blank"); } catch (e) {}
+    })();
+  }
+
+  function baseName(p){ var s = String(p); var i = s.lastIndexOf("/"); return i >= 0 ? s.slice(i + 1) : s; }
+  function dirName(p){ var s = String(p); var i = s.lastIndexOf("/"); return i > 0 ? s.slice(0, i) : ""; }
+  function b64utf8(s){
+    var bytes = new TextEncoder().encode(String(s));
+    var bin = "";
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+  function parseFilesOut(out){
+    var res = { cats: [], files: {}, meta: { count: 0, kb: 0 } };
+    FILE_CAT_ORDER.forEach(function(c){ res.files[c] = []; });
+    var cur = "";
+    String(out || "").split(/\r?\n/).forEach(function(line){
+      if (!line) return;
+      if (line.charAt(0) === "@") { cur = line.slice(1); return; }
+      if (cur === "cats") {
+        var f = line.split("|");
+        if (f[0] === "cat" && f[1]) res.cats.push({ cat: f[1], count: Number(f[2]) || 0, kb: Number(f[3]) || 0 });
+      } else if (cur === "files") {
+        var g = line.split("|");
+        if (g[0] === "file" && g[1]) {
+          if (!res.files[g[1]]) res.files[g[1]] = [];
+          res.files[g[1]].push({ kb: Number(g[2]) || 0, path: g.slice(3).join("|") });
+        }
+      } else if (cur === "meta") {
+        var m = line.split("|");
+        if (m[0] === "meta" && m[1] === "total") { res.meta.count = Number(m[2]) || 0; res.meta.kb = Number(m[3]) || 0; }
+      }
+    });
+    return res;
+  }
+  function applyFilesOutput(out){
+    var parsed = parseFilesOut(out);
+    if (!parsed.cats.length && !parsed.meta.count) return false;
+    st.files = { loaded: true, cats: parsed.cats, files: parsed.files, meta: parsed.meta };
+    renderFileCats();
+    return true;
+  }
+  async function loadFilesCache(){
+    if (DEMO) { applyFilesOutput(demoFilesOutput()); return; }
+    try {
+      var out = (await readDataFile("files.out", 6000)).out || "";
+      if (out && out.indexOf("@cats") >= 0) applyFilesOutput(out);
+    } catch (e) {}
+  }
+  function renderFileCats(){
+    var box = el("fileCats");
+    if (!st.files.loaded) {
+      el("fileCount").textContent = "";
+      box.innerHTML = '<div class="empty">点「扫描文件」查找 图片 / 视频 / 大文件 / 压缩包 / 文档 / 安装包</div>';
+      return;
+    }
+    el("fileCount").textContent = "(" + st.files.meta.count + " 项 · " + fmtKB(st.files.meta.kb) + ")";
+    var by = {};
+    st.files.cats.forEach(function(c){ by[c.cat] = c; });
+    box.innerHTML = FILE_CAT_ORDER.map(function(cat){
+      var c = by[cat] || { count: 0, kb: 0 };
+      return '<div class="row" data-kind="filecat" data-cat="' + cat + '">' +
+        '<div class="row-main"><div class="app-name">' + esc(FILE_CATS[cat]) + (cat === "big" ? ' <span class="count">≥100MB</span>' : '') +
+        ' <span class="count">' + c.count + ' 个</span></div></div>' +
+        '<div class="row-size' + (c.kb > 0 ? "" : " zero") + '">' + fmtKB(c.kb) + '</div></div>';
+    }).join("");
+  }
+  async function scanFiles(){
+    if (st.filesScanning) return;
+    st.filesScanning = true;
+    el("scanFilesBtn").disabled = true;
+    el("fileHint").textContent = "扫描共享存储文件…";
+    try {
+      var r = await runTask("scan-files", "", function(s){
+        el("fileHint").textContent = ((s && s.text) ? s.text : "扫描文件") + ((s && s.progress) ? (" · " + s.progress + "%") : "");
+      });
+      if (r && r.done) {
+        if (String(r.out || "").indexOf("@cats") >= 0) applyFilesOutput(r.out);
+        el("fileHint").textContent = FILE_HINT_DEFAULT;
+      } else {
+        el("fileHint").textContent = "扫描失败：" + ((r && r.message) || "未知错误");
+      }
+    } catch (e) {
+      el("fileHint").textContent = "扫描失败：" + (e && e.message ? e.message : e);
+    }
+    st.filesScanning = false;
+    el("scanFilesBtn").disabled = false;
+  }
+  function openFileCat(cat){
+    var label = FILE_CATS[cat] || cat;
+    var catInfo = st.files.cats.filter(function(c){ return c.cat === cat; })[0] || { count: 0, kb: 0 };
+    if (!catInfo.count) { showToast("该分类没有可清理文件"); return; }
+    var list = (st.files.files[cat] || []).slice();
+    var sheetSel = {};
+    var rows = list.length ? list.map(function(f, i){
+      return '<div class="row f-row" data-idx="' + i + '">' +
+        '<input type="checkbox" class="f-check" data-idx="' + i + '">' +
+        '<div class="row-main"><div class="app-name" style="font-size:12px">' + esc(baseName(f.path)) + '</div>' +
+        '<div class="app-pkg">' + esc(dirName(f.path)) + '</div></div>' +
+        '<div class="row-size">' + fmtKB(f.kb) + '</div></div>';
+    }).join("") : '<div class="empty">仅统计到未列出的小文件</div>';
+    var more = catInfo.count > list.length ? ("仅列出最大的 " + list.length + " 个，共 " + catInfo.count + " 个") : ("共 " + catInfo.count + " 个文件，默认不勾选");
+    openSheet(
+      '<div class="sheet-head"><div class="sheet-title">' + esc(label) + ' · ' + catInfo.count + ' 个</div>' +
+      '<button class="icon-btn" type="button" data-close="1">✕</button></div>' +
+      '<div class="note" id="fileSelInfo">已选 0 项 · 0 B</div>' +
+      '<div class="list" id="fileList">' + rows + '</div>' +
+      '<div class="hint">' + esc(more) + '；删除不可恢复</div>' +
+      '<div class="sheet-btns"><button type="button" data-close="1">取消</button>' +
+      '<button type="button" class="green" id="fileSelCleanBtn" disabled>清理所选</button></div>' +
+      '<div class="sheet-btns" style="margin-top:6px">' +
+      '<button type="button" class="pill" id="fileSelAllBtn" style="flex:1">全选已列出</button>' +
+      '<button type="button" class="pill" id="fileCatAllBtn" style="flex:1;color:#d64545;border-color:#ffd0d0;background:#fff1f1">清理该分类全部</button></div>'
+    );
+    function selStats(){
+      var n = 0, kb = 0;
+      list.forEach(function(f, i){ if (sheetSel[i]) { n++; kb += f.kb; } });
+      var info = el("fileSelInfo");
+      if (info) info.textContent = "已选 " + n + " 项 · " + fmtKB(kb);
+      var b = el("fileSelCleanBtn");
+      if (b) b.disabled = n === 0;
+      return { n: n, kb: kb };
+    }
+    var fl = el("fileList");
+    if (fl) {
+      fl.addEventListener("click", function(e){
+        if (e.target && e.target.tagName === "INPUT") return;
+        var row = e.target.closest ? e.target.closest(".f-row") : null;
+        if (!row) return;
+        var cb = row.querySelector("input.f-check");
+        if (cb) { cb.checked = !cb.checked; cb.dispatchEvent(new Event("change", { bubbles: true })); }
+      });
+      fl.addEventListener("change", function(e){
+        if (!e.target || e.target.tagName !== "INPUT") return;
+        var idx = e.target.getAttribute("data-idx");
+        if (e.target.checked) sheetSel[idx] = 1; else delete sheetSel[idx];
+        selStats();
+      });
+    }
+    var allBtn = el("fileSelAllBtn");
+    if (allBtn) allBtn.addEventListener("click", function(){
+      var boxes = (el("fileList") || document).querySelectorAll("input.f-check");
+      var allOn = boxes.length > 0 && Array.prototype.every.call(boxes, function(b){ return b.checked; });
+      for (var i = 0; i < boxes.length; i++) {
+        boxes[i].checked = !allOn;
+        var idx = boxes[i].getAttribute("data-idx");
+        if (!allOn) sheetSel[idx] = 1; else delete sheetSel[idx];
+      }
+      allBtn.textContent = allOn ? "全选已列出" : "取消全选";
+      selStats();
+    });
+    var cleanSel = el("fileSelCleanBtn");
+    if (cleanSel) cleanSel.addEventListener("click", function(){
+      var stats = selStats();
+      if (!stats.n) return;
+      var paths = [];
+      list.forEach(function(f, i){ if (sheetSel[i]) paths.push(f.path); });
+      confirmSheet("清理所选文件",
+        '<div class="note warn">将删除 <b>' + stats.n + '</b> 个文件，释放约 <b>' + fmtKB(stats.kb) + '</b>。<br><b>删除后不可恢复</b>，确认继续？</div>',
+        "删除", async function(){
+          try {
+            var payload = paths.join("\n") + "\n";
+            var b64 = b64utf8(payload);
+            await shell("file-req-reset", 8000);
+            var chunk = 4000;
+            for (var i = 0; i < b64.length; i += chunk) {
+              var pr = await shell("file-req-add " + b64.slice(i, i + chunk), 12000);
+              var pk = parseKV(pr && pr.out ? pr.out : "");
+              if (pk.ok !== "1") { errorSheet("清理失败", pk.err || "写入清理列表失败"); return; }
+            }
+            var r = await runSimpleTask("清理所选文件", "clean-files", "req=1", "正在删除所选文件…");
+            if (r && r.done) {
+              var kv = parseKV(r.out);
+              if (kv.ok === "1") { closeSheet(); showToast("已删除 " + (kv.count || 0) + " 个文件 · 释放 " + fmtKB(kv.freed)); scanFiles(); }
+              else errorSheet("清理失败", kv.err || "清理失败");
+            } else errorSheet("清理失败", (r && r.message) || "清理失败");
+          } catch (e) { errorSheet("清理失败", e && e.message ? e.message : String(e)); }
+        }, true);
+    });
+    var cleanAll = el("fileCatAllBtn");
+    if (cleanAll) cleanAll.addEventListener("click", function(){
+      confirmSheet("清理全部" + label,
+        '<div class="note warn">将删除该分类全部 <b>' + catInfo.count + '</b> 个文件（约 <b>' + fmtKB(catInfo.kb) + '</b>）。<br><b>删除后不可恢复</b>，确认继续？</div>',
+        "全部删除", async function(){
+          var r = await runSimpleTask("清理全部" + label, "clean-files", "cat=" + cat, "正在清理" + label + "…");
+          if (r && r.done) {
+            var kv = parseKV(r.out);
+            if (kv.ok === "1") { closeSheet(); showToast("已清理 " + (kv.count || 0) + " 个文件 · 释放 " + fmtKB(kv.freed)); scanFiles(); }
+            else errorSheet("清理失败", kv.err || "清理失败");
+          } else errorSheet("清理失败", (r && r.message) || "清理失败");
+        }, true);
+    });
+  }
+
+  function bindSwitch(id, key){
+    var inp = el(id);
+    inp.addEventListener("change", function(){
+      var v = inp.checked ? "1" : "0";
+      st.opts[key] = v;
+      shell("set-opt " + key + " " + v, 10000).catch(function(){});
+      if (key === "showSys") {
+        applyOptsUI();
+        scanAll(false, false);
+      }
+    });
+  }
+
+  function bindEvents(){
+    el("overlay").addEventListener("click", function(e){
+      if (e.target === el("overlay")) closeSheet();
+      var c = e.target.closest ? e.target.closest("[data-close]") : null;
+      if (c) closeSheet();
+    });
+    el("rescanBtn").addEventListener("click", function(){ scanAll(false, false); });
+    el("refreshBtn").addEventListener("click", function(){ scanAll(false, false); });
+    el("quickCleanBtn").addEventListener("click", runGlobalClean);
+    el("quickCleanBtn2").addEventListener("click", runGlobalClean);
+    el("updateBtn").addEventListener("click", openOfficialDownload);
+    el("channelBtn").addEventListener("click", openChannel);
+    el("scanFilesBtn").addEventListener("click", scanFiles);
+    el("fileCats").addEventListener("click", function(e){
+      var row = e.target.closest ? e.target.closest(".row") : null;
+      if (!row) return;
+      var cat = row.getAttribute("data-cat");
+      if (cat) openFileCat(cat);
+    });
+    el("cleanResBtn").addEventListener("click", function(){
+      if (!st.residual.length) return;
+      confirmSheet("清理全部卸载残留",
+        '<div class="note warn">将清理 ' + st.residual.length + ' 个应用的卸载残留，释放约 <b>' + fmtKB(sumRes()) + '</b>。</div>',
+        "清理全部", async function(){
+          var r = await runSimpleTask("清理全部卸载残留", "clean-residual", "all", "正在清理卸载残留…");
+          if (r && r.done) {
+            var kv = parseKV(r.out);
+            if (kv.ok === "1") { closeSheet(); showToast("已清理卸载残留 " + fmtKB(kv.freed)); scanAll(true, false); return; }
+            errorSheet("清理失败", kv.err || "清理失败");
+          } else errorSheet("清理失败", (r && r.message) || "清理失败");
+        }, true);
+    });
+    el("cleanModBtn").addEventListener("click", function(){
+      if (!st.modsSys.length) return;
+      confirmCleanModuleSys(sumModSys());
+    });
+    el("cleanLlBtn").addEventListener("click", function(){
+      if (!st.ll.length) return;  function openExternal(url){
+    (async function(){
+      try {
+        if (window.ksu_download && typeof window.ksu_download.openExternal === "function") {
+          window.ksu_download.openExternal(url);
+          return;
+        }
+      } catch (e) {}
+      try {
+        var r = await rootExec("am start --user 0 -a android.intent.action.VIEW -d '" + url + "'", 12000);
+        var text = ((r.out || "") + "\n" + (r.err || "")).trim();
+        var failed = !!(r.code && r.code !== 0) || /(Error:|Failed transaction|Permission Denial|unable to resolve|No activities found|Error type|Exception)/i.test(text);
+        if (!failed) return;
+      } catch (e) {}
+      try { window.open(url, "_blank"); } catch (e) {}
+    })();
+  }
+
+  function openOfficialDownload(){
+    openExternal(OFFICIAL_URL);
+  }
+
+
+      confirmCleanLL();
+    });
+    el("appList").addEventListener("click", function(e){
+      var row = e.target.closest ? e.target.closest(".row") : null;
+      if (!row) return;
+      var pkg = row.getAttribute("data-pkg");
+      if (pkg) openAppSheet(pkg);
+    });
+    el("resList").addEventListener("click", function(e){
+      var row = e.target.closest ? e.target.closest(".row") : null;
+      if (!row) return;
+      var pkg = row.getAttribute("data-pkg");
+      if (pkg) confirmCleanResidual(pkg, Number(row.getAttribute("data-kb")) || 0);
+    });
+    el("modList").addEventListener("click", function(e){
+      var row = e.target.closest ? e.target.closest(".row") : null;
+      if (!row) return;
+      var kind = row.getAttribute("data-kind");
+      var name = row.getAttribute("data-name");
+      var kb = Number(row.getAttribute("data-kb")) || 0;
+      if (kind === "mod-sys") confirmCleanModuleSys(kb);
+      else if (kind === "mod-cand") confirmCleanModuleCand(name, kb);
+    });
+    el("appSearch").addEventListener("input", renderAppList);
+    el("allAppsBtn").addEventListener("click", function(){
+      var v = st.opts.showSys === "1" ? "0" : "1";
+      st.opts.showSys = v;
+      applyOptsUI();
+      shell("set-opt showSys " + v, 10000).catch(function(){});
+      scanAll(false, false);
+    });
+    el("resetOptsBtn").addEventListener("click", async function(){
+      await shell("set-opt reset 1", 10000).catch(function(){});
+      st.opts = { ext: "1", logs: "1", stop: "1", showSys: "0" };
+      applyOptsUI();
+      showToast("已恢复默认设置");
+    });
+    bindSwitch("optExt", "ext");
+    bindSwitch("optLogs", "logs");
+    bindSwitch("optStop", "stop");
+    bindSwitch("optSys", "showSys");
+  }
+
+  /* ---------------- demo preview (?demo=1) ---------------- */
+  var demoApps = [
+    { pkg: "com.coolapk.market", label: "酷安", kb: 737219 },
+    { pkg: "com.tencent.mm", label: "微信", kb: 385568 },
+    { pkg: "tv.danmaku.bili", label: "哔哩哔哩", kb: 110139 },
+    { pkg: "mark.via", label: "Via", kb: 60799 },
+    { pkg: "com.byyoung.setting", label: "Scene", kb: 18432 }
+  ];
+  var demoRes = [{ pkg: "com.old.demo", kb: 24576, paths: ["/data_mirror/data_ce/null/0/com.old.demo", "/storage/emulated/0/Android/data/com.old.demo"] }];
+  var demoModsSys = [{ type: "broken", name: "old_test_mod", kb: 4096 }];
+  var demoModsCand = [{ sig: "weak", name: "minclash", kb: 12288 }];
+  var demoLL = [
+    { path: "/data/tombstones", kb: 10980 },
+    { path: "/data/log", kb: 14483 },
+    { path: "/data/mdlog", kb: 11711 },
+    { path: "/data/system/dropbox", kb: 740 },
+    { path: "日志/临时文件（tmp、Download）", kb: 640 }
+  ];
+  var demoFileCats = [
+    { cat: "images", count: 1426, kb: 3155521 },
+    { cat: "videos", count: 129, kb: 129777 },
+    { cat: "big", count: 1, kb: 233571 },
+    { cat: "archives", count: 399, kb: 5595763 },
+    { cat: "docs", count: 310, kb: 15251 },
+    { cat: "apks", count: 93, kb: 646103 }
+  ];
+  var demoFileList = {
+    images: [{ kb: 8420, path: "/storage/emulated/0/DCIM/Camera/IMG_20261221_193001.jpg" }, { kb: 5230, path: "/storage/emulated/0/Pictures/WeiXin/weixin_shot.jpg" }],
+    videos: [{ kb: 65200, path: "/storage/emulated/0/DCIM/Camera/VID_20261220_2100.mp4" }],
+    big: [{ kb: 233571, path: "/storage/emulated/0/Download/big-model.bin" }],
+    archives: [{ kb: 123000, path: "/storage/emulated/0/Download/archive.zip" }],
+    docs: [{ kb: 3200, path: "/storage/emulated/0/Documents/notes.pdf" }],
+    apks: [{ kb: 64610, path: "/storage/emulated/0/Download/app.apk" }]
+  };
+  function demoFilesOutput(){
+    var lines = ["@cats"];
+    demoFileCats.forEach(function(c){ lines.push("cat|" + c.cat + "|" + c.count + "|" + c.kb); });
+    lines.push("@files");
+    Object.keys(demoFileList).forEach(function(cat){
+      demoFileList[cat].forEach(function(f){ lines.push("file|" + cat + "|" + f.kb + "|" + f.path); });
+    });
+    var tc = 0, tk = 0;
+    demoFileCats.forEach(function(c){ tc += c.count; tk += c.kb; });
+    lines.push("@meta");
+    lines.push("meta|total|" + tc + "|" + tk);
+    return lines.join("\n") + "\n";
+  }
+  var demoTaskKind = "", demoTaskOut = "", demoScanCache = "";
+
+  function demoBreakdown(a){
+    var c = Math.round(a.kb * 0.55), w = Math.round(a.kb * 0.2), l = Math.round(a.kb * 0.1), t = Math.round(a.kb * 0.05);
+    var e = Math.max(0, a.kb - c - w - l - t);
+    return { cacheKb: c, webKb: w, logKb: l, thumbKb: t, extKb: e, total: a.kb };
+  }
+  function demoScanOutput(){
+    var lines = ["@apps"];
+    demoApps.forEach(function(a){
+      var b = demoBreakdown(a);
+      lines.push(["app", a.pkg, 0, b.total, b.cacheKb, b.extKb, b.webKb, b.thumbKb, b.logKb].join("\t"));
+    });
+    lines.push("@residual");
+    demoRes.forEach(function(r){ lines.push("residue|" + r.pkg + "|" + r.kb + "|" + r.paths.join(";")); });
+    lines.push("@modules");
+    demoModsSys.forEach(function(m){ lines.push("mysys|" + m.type + "|" + m.name + "|" + m.kb); });
+    demoModsCand.forEach(function(m){ lines.push("cand|" + m.sig + "|" + m.name + "|" + m.kb); });
+    lines.push("@lowlevel");
+    demoLL.forEach(function(x){ lines.push("ll|" + x.path + "|" + x.kb); });
+    return lines.join("\n") + "\n";
+  }
+  function demoShell(cmd){
+    cmd = String(cmd || "").trim();
+    if (cmd.indexOf("task-start") === 0) {
+      var parts = cmd.split(/\s+/);
+      var kind = parts[1] || "scan";
+      var rest = parts.slice(2).join(" ");
+      demoTaskKind = kind;
+      if (kind === "scan") { demoTaskOut = demoScanOutput(); demoScanCache = demoTaskOut; }
+      else if (kind === "scan-files") { demoTaskOut = demoFilesOutput(); }
+      else if (kind === "clean-files") {
+        var cm = rest.match(/cat=(\w+)/);
+        if (cm) {
+          var cat = cm[1], fr = 0;
+          demoFileCats.forEach(function(c){ if (c.cat === cat) { fr = c.kb; c.count = 0; c.kb = 0; } });
+          if (demoFileList[cat]) demoFileList[cat] = [];
+          demoTaskOut = "ok=1\nfreed=" + fr + "\ncount=1\n";
+        } else demoTaskOut = "ok=1\nfreed=12000\ncount=2\n";
+      }
+      else if (kind === "do-update") { demoTaskOut = "ok=0\nerr=演示模式不执行更新\n"; }
+      else { demoTaskOut = demoShell(kind + (rest ? " " + rest : "")).out || ""; }
+      return { code: 0, out: "ok=1\nbusy=0\nkind=" + kind + "\n", err: "" };
+    }
+    if (cmd.indexOf("task-status") === 0) return { code: 0, out: "state=done\nkind=" + demoTaskKind + "\nprogress=100\ntext=完成\n", err: "" };
+    if (cmd.indexOf("task-result") === 0) return { code: 0, out: demoTaskOut, err: "" };
+    if (cmd.indexOf("scan-cache") === 0) return { code: 0, out: demoScanCache, err: "" };
+    if (cmd.indexOf("get-opts") === 0) return { code: 0, out: "ok=1\next=1\nlogs=1\nstop=1\nshowSys=0\n", err: "" };
+    if (cmd.indexOf("set-opt") === 0) return { code: 0, out: "ok=1\n", err: "" };
+    if (cmd.indexOf("clean-app") === 0) {
+      var p = cmd.split(/\s+/)[1];
+      var a2 = demoApps.filter(function(x){ return x.pkg === p; })[0];
+      var freed = a2 ? a2.kb : 0;
+      if (a2) a2.kb = 0;
+      return { code: 0, out: "ok=1\nfreed=" + freed + "\nkept=1\n", err: "" };
+    }
+    if (cmd.indexOf("clean-all") === 0) {
+      var total = 0;
+      demoApps.forEach(function(a){ total += a.kb; a.kb = 0; });
+      var rf = 0; demoRes.forEach(function(r){ rf += r.kb; }); demoRes.length = 0;
+      var mf = 0; demoModsSys.forEach(function(m){ mf += m.kb; }); demoModsSys.length = 0;
+      demoModsCand.forEach(function(m){ mf += m.kb; }); demoModsCand.length = 0;
+      var lf = 0; demoLL.forEach(function(x){ lf += x.kb; }); demoLL.length = 0;
+      return { code: 0, out: "ok=1\nfreed=" + (total + rf + mf + lf) + "\napps=5\nresidual=1\nmodules=2\nlowlevel=" + lf + "\nappFreed=" + total + "\nresFreed=" + rf + "\nmodFreed=" + mf + "\nllFreed=" + lf + "\n", err: "" };
+    }
+    if (cmd.indexOf("clean-residual") === 0) {
+      var f = 0;
+      if (cmd.indexOf(" all") > 0) { demoRes.forEach(function(r){ f += r.kb; }); demoRes.length = 0; }
+      else {
+        var p2 = cmd.split(/\s+/)[1];
+        demoRes = demoRes.filter(function(r){ if (r.pkg === p2) { f += r.kb; return false; } return true; });
+      }
+      return { code: 0, out: "ok=1\nfreed=" + f + "\ncleaned=1\n", err: "" };
+    }
+    if (cmd.indexOf("clean-module-junk") === 0) {
+      var mf2 = 0; demoModsSys.forEach(function(m){ mf2 += m.kb; }); demoModsSys.length = 0;
+      return { code: 0, out: "ok=1\nfreed=" + mf2 + "\ncleaned=1\n", err: "" };
+    }
+    if (cmd.indexOf("clean-module-cand") === 0) {
+      demoModsCand.length = 0;
+      return { code: 0, out: "ok=1\nfreed=12288\ncleaned=1\n", err: "" };
+    }
+    if (cmd.indexOf("clean-lowlevel") === 0) {
+      var lf2 = 0; demoLL.forEach(function(x){ lf2 += x.kb; }); demoLL.length = 0;
+      return { code: 0, out: "ok=1\nfreed=" + lf2 + "\ncleaned=5\n", err: "" };
+    }
+    if (cmd.indexOf("check-update") === 0) {
+      return { code: 0, out: "ok=1\ncurrent=1.0\nlatest=\nhasUpdate=0\nurl=\nsource=none\nmessage=暂无更新源：发布 SSQ-Cleaner 仓库或在 latest.json 加入 cleaner 字段\n", err: "" };
+    }
+    return { code: 0, out: "ok=1\n", err: "" };
+  }
+
+  document.addEventListener("DOMContentLoaded", function(){
+    bindEvents();
+    if (!DEMO && (!window.ksu || typeof window.ksu.exec !== "function")) {
+      banner("请在 KernelSU 管理器的 WebUI 中打开这个页面", "error");
+      el("sumTotal").textContent = "—";
+      el("sumMeta").textContent = "等待在 KernelSU 中打开";
+      el("appList").innerHTML = '<div class="empty">等待 KernelSU WebUI</div>';
+      el("resList").innerHTML = '<div class="empty">等待 KernelSU WebUI</div>';
+      el("modList").innerHTML = '<div class="empty">等待 KernelSU WebUI</div>';
+      el("llList").innerHTML = '<div class="empty">等待 KernelSU WebUI</div>';
+      return;
+    }
+    (async function(){
+      await loadOpts();
+      scanAll(false, true);
+      loadFilesCache();
+    })();
+  });
+})();
+</script>
+</body>
+</html>
