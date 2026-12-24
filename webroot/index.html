@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ清理</title>
-<meta name="ssq-version" content="1.2">
+<meta name="ssq-version" content="1.3">
 <script>window.__ssqErrors=[];window.addEventListener("error",function(e){try{window.__ssqErrors.push(String(e.message||e.error||e));}catch(x){}});window.addEventListener("unhandledrejection",function(e){try{window.__ssqErrors.push("rej:"+String(e.reason||e));}catch(x){}});</script>
 <style>
 :root{
@@ -86,12 +86,22 @@ button:disabled{opacity:.5}
 .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:rgba(23,24,26,.92);color:#fff;padding:9px 14px;border-radius:999px;font-size:12px;font-weight:600;z-index:99;max-width:86%;text-align:center;opacity:0;transition:opacity .18s;pointer-events:none}
 .toast.show{opacity:1}
 .hidden{display:none!important}
+
+/* ===== v1.3: follow system theme ===== */
+html.ssq-system-dark,html.ssq-system-dark body{background:#0d1117!important;color:#edf2f7!important}
+html.ssq-system-dark .card{background:#1a212b!important;color:#edf2f7!important;border-color:#303b49!important}
+html.ssq-system-dark .card-head h2,html.ssq-system-dark .sum-label,html.ssq-system-dark .app-name,html.ssq-system-dark label,html.ssq-system-dark .row-main{color:#edf2f7!important}
+html.ssq-system-dark .sum-meta,html.ssq-system-dark .app-pkg,html.ssq-system-dark .row-sub,html.ssq-system-dark .muted,html.ssq-system-dark .count,html.ssq-system-dark .ver,html.ssq-system-dark .hint{color:#aab6c4!important}
+html.ssq-system-dark .pill,html.ssq-system-dark .search,html.ssq-system-dark input,html.ssq-system-dark textarea,html.ssq-system-dark select{background:#222b36!important;color:#edf2f7!important;border-color:#3a4757!important}
+html.ssq-system-dark .switch i{background:#3b4654!important}
+html.ssq-system-dark .empty{color:#aab6c4!important}
+html.ssq-system-dark .app-ico{background:#2a3441!important}
 </style>
 </head>
 <body>
 <div id="app">
   <header>
-    <div class="brand"><h1>SSQ清理</h1><span id="verTag" class="ver">v1.2</span></div>
+    <div class="brand"><h1>SSQ清理</h1><span id="verTag" class="ver">v1.3</span></div>
     <span id="statusDot" class="dot" title="状态"></span>
   </header>
   <div id="banner" class="banner hidden"></div>
@@ -144,6 +154,7 @@ button:disabled{opacity:.5}
     <div class="opt-row"><span>清理日志与临时文件</span><label class="switch"><input id="optLogs" type="checkbox"><i></i></label></div>
     <div class="opt-row"><span>单应用清理前停止应用</span><label class="switch"><input id="optStop" type="checkbox"><i></i></label></div>
     <div class="opt-row"><span>显示系统应用</span><label class="switch"><input id="optSys" type="checkbox"><i></i></label></div>
+    <div class="opt-row"><span>跟随系统主题</span><label class="switch"><input id="optThemeFollow" type="checkbox"><i></i></label></div>
     <div class="btn-grid">
       <button id="quickCleanBtn2" class="green" type="button">全局清理</button>
       <button id="updateBtn" class="green" type="button">版本更新</button>
@@ -162,7 +173,7 @@ button:disabled{opacity:.5}
   var WEBUI_SH = window.SSQ_CLEANER_WEBUI_SH || "/data/adb/modules/ssq_cleaner/webui.sh";
   var DATA_DIR = window.SSQ_CLEANER_DATA || "/data/adb/ssq_cleaner";
   var DEMO = /(?:\?|&)demo=1(?:&|$)/.test(location.search);
-  var VER = "1.2";
+  var VER = "1.3";
   var OFFICIAL_URL = "https://qiqi66013-spec.github.io/ClickFloat/#ssqcleaner";
   var FILE_CATS = { images: "图片", videos: "视频", big: "大文件", archives: "压缩包", docs: "文档", apks: "安装包" };
   var FILE_CAT_ORDER = ["images", "videos", "big", "archives", "docs", "apks"];
@@ -1258,6 +1269,36 @@ button:disabled{opacity:.5}
       loadFilesCache();
     })();
   });
+})();
+</script>
+<script>
+(function(){
+  "use strict";
+  var K="ssqCleanerFollowSystem";
+  var mq=window.matchMedia?window.matchMedia("(prefers-color-scheme: dark)"):null;
+  function apply(){
+    var on=false;
+    try{on=localStorage.getItem(K)==="1";}catch(e){}
+    var dark=!!(on&&mq&&mq.matches);
+    document.documentElement.classList.toggle("ssq-system-dark",dark);
+    var el=document.getElementById("optThemeFollow");
+    if(el)el.checked=on;
+  }
+  function bind(){
+    var el=document.getElementById("optThemeFollow");
+    if(el)el.addEventListener("change",function(){
+      try{localStorage.setItem(K,this.checked?"1":"0");}catch(e){}
+      apply();
+      if(typeof showToast==="function")showToast(this.checked?"已开启跟随系统主题":"已关闭跟随系统主题");
+    });
+    apply();
+  }
+  if(mq){
+    if(typeof mq.addEventListener==="function")mq.addEventListener("change",apply);
+    else if(typeof mq.addListener==="function")mq.addListener(apply);
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",bind);
+  else bind();
 })();
 </script>
 </body>
