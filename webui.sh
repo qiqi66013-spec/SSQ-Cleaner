@@ -753,6 +753,7 @@ cmd_hotfix() {
     fi
   done < "$_man"
   chmod 755 "$MODDIR"/*.sh 2>/dev/null
+  chmod 644 "$MODDIR"/webroot/* 2>/dev/null
   rm -rf "$_zip" "$_dir" "$_man" 2>/dev/null
   if [ "$_ok" != 1 ]; then
     echo ok=0; echo "err=热修写入失败"; return

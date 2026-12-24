@@ -740,7 +740,7 @@ h1{font-size:22px;font-weight:800;margin:0;letter-spacing:.4px;white-space:nowra
 
   function hotfixCheck(manual){
     if (manual) openSheet('<div class="sheet-head"><div class="sheet-title">热修</div></div><div class="note" id="busyText">正在检查热修…</div>');
-    rootExec("sh " + WEBUI_SH + " hotfix", 15000).then(function(r){
+    rootExec("sh " + WEBUI_SH + " hotfix", 30000).then(function(r){
       var kv = parseKV(r && r.out ? r.out : "");
       if (!manual) {
         if (kv.ok === "1" && kv.updated === "1") {
