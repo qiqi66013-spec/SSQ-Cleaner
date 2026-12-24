@@ -477,7 +477,7 @@ h1{font-size:22px;font-weight:800;margin:0;letter-spacing:.4px;white-space:nowra
       if (!q) return true;
       return String(a.label).toLowerCase().indexOf(q) >= 0 || String(a.pkg).toLowerCase().indexOf(q) >= 0;
     });
-    el("appCount").textContent = " " + all.length;
+    el("appCount").textContent = String(all.length);
     el("appSum").textContent = fmtKB(sumApps());
     if (!list.length) {
       box.innerHTML = '<div class="empty">' + (all.length ? "没有匹配的应用" : "暂无应用数据，点重新扫描") + '</div>';
@@ -504,7 +504,7 @@ h1{font-size:22px;font-weight:800;margin:0;letter-spacing:.4px;white-space:nowra
   }
   function renderResList(){
     var box = el("resList");
-    el("resCount").textContent = " " + st.residual.length;
+    el("resCount").textContent = String(st.residual.length);
     el("resSum").textContent = fmtKB(sumRes());
     el("cleanResBtn").disabled = !st.residual.length;
     if (!st.residual.length) { box.innerHTML = '<div class="empty">无卸载残留</div>'; return; }
@@ -517,7 +517,7 @@ h1{font-size:22px;font-weight:800;margin:0;letter-spacing:.4px;white-space:nowra
 
   function renderModList(){
     var box = el("modList");
-    el("modCount").textContent = " " + st.modsSys.length;
+    el("modCount").textContent = String(st.modsSys.length);
     el("modSum").textContent = fmtKB(sumModSys());
     el("cleanModBtn").disabled = !st.modsSys.length;
     if (!st.modsSys.length) { box.innerHTML = '<div class="empty">无模块残留</div>'; return; }
@@ -530,7 +530,7 @@ h1{font-size:22px;font-weight:800;margin:0;letter-spacing:.4px;white-space:nowra
 
   function renderLLList(){
     var box = el("llList");
-    el("llCount").textContent = " " + st.ll.length;
+    el("llCount").textContent = String(st.ll.length);
     el("llSum").textContent = fmtKB(sumLL());
     el("cleanLlBtn").disabled = !st.ll.length;
     if (!st.ll.length) { box.innerHTML = '<div class="empty">无底层垃圾</div>'; return; }

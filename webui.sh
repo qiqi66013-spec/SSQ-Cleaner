@@ -22,7 +22,7 @@ MODULE_ID=ssq_cleaner
 
 # v2.0：清掉旧版本遗留的无效数据文件（文件清理缓存 / 旧开关）
 if [ ! -f "$DATA/.v2" ]; then
-  rm -f "$DATA/files.out" "$DATA/file_req.txt" "$DATA/opt_showSys" 2>/dev/null
+  rm -f "$DATA/files.out" "$DATA/file_req.txt" "$DATA/opt_showSys" "$DATA/scan.out" "$DATA/task.out" "$DATA/task.kv" 2>/dev/null
   : > "$DATA/.v2" 2>/dev/null
 fi
 
