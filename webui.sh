@@ -115,10 +115,49 @@ thumb_dirs() {
     "$DE_ROOT/$_p/files/thumbnails"
 }
 
+# ===== 深度瘦身：应用扩展缓存 / 终端 rootfs 缓存 / Android/data 外部缓存 =====
+app_extra_dirs() {
+  _p=$1
+  for _d in \
+    "$CE_ROOT/$_p/files/offlineX" "$CE_ROOT/$_p/files/plugins" \
+    "$CE_ROOT/$_p/files/luckycat_gecko_root_dir" "$CE_ROOT/$_p/files/bdp" \
+    "$CE_ROOT/$_p/files/StarkContainer" "$CE_ROOT/$_p/files/Pitaya" \
+    "$CE_ROOT/$_p/files/minigame" "$CE_ROOT/$_p/files/ZRes" \
+    "$CE_ROOT/$_p/files/qzonepic" "$CE_ROOT/$_p/files/emoji" \
+    "$CE_ROOT/$_p/tinker" "$CE_ROOT/$_p/app_xweb_data"; do
+    [ -d "$_d" ] && printf '%s\n' "$_d"
+  done
+  for _d in "$CE_ROOT/$_p"/files/webview_bytedance* "$CE_ROOT/$_p"/files/app_webviewbytedance*; do
+    [ -d "$_d" ] && printf '%s\n' "$_d"
+  done
+  for _d in "$CE_ROOT/$_p"/app_*; do
+    [ -d "$_d" ] || continue
+    case "${_d##*/}" in
+      app_plugins*|app_plugin_info|app_installed_plugin|app_mod_resource|app_webview*|app_tbs*|app_xwalk*|app_reactnative*|app_reactISV|app_reactpreload|app_textures*|app_theme_*|app_ai_*|app_libs|app_local_libs|app_native_libs|app_lib|app_dynamicSoLoader|app_sodler|app_qigsaw|app_unet_ng|app_u4sdk|app_adnet|app_noah-plugin|app_ucmsdk|app_meco_64|app_meco_textures|app_meco_webview_meco|app_files_tbl_64|app_stagger_resource|app_tangram_files|app_png_resource|app_h5|app_h5container|app_xwalkplugin|app_x5webview_tool|app_luaview|app_liteav|app_tribe|app_drb|app_extracted_dongCore|app_bilitf|app_lcore_music|app_flutter|app_ttlive_effect_model|app_w)
+        printf '%s\n' "$_d" ;;
+    esac
+  done
+}
+proot_cache_dirs() {
+  for _r in "$ADB_ROOT"/MelonCode/linux/*/rootfs "$CE_ROOT"/*/files/runtime/rootfs; do
+    [ -d "$_r" ] || continue
+    for _d in "$_r/tmp" "$_r/var/cache" "$_r/root/.cache" "$_r/root/.npm" "$_r/root/.bun" "$_r/root/.gradle/caches"; do
+      [ -d "$_d" ] && printf '%s\n' "$_d"
+    done
+  done
+}
+anddata_cache_dirs() {
+  for _d in "$EXT_DATA"/*/cache "$EXT_DATA"/*/files/cache; do
+    [ -d "$_d" ] || continue
+    [ -L "$_d" ] && continue
+    printf '%s\n' "$_d"
+  done
+}
+
 # 单应用扫描：一次 du 分类汇总出 5 项大小
 app_measure() {
   _p=$1
-  A_CACHE=0; A_EXT=0; A_WEB=0; A_THUMB=0; A_LOG=0
+  A_CACHE=0; A_EXT=0; A_WEB=0; A_THUMB=0; A_LOG=0; A_EXTRA=0
   set --
   _seen="|"
   for _d in \
@@ -145,6 +184,11 @@ app_measure() {
       [ -f "$_f" ] && set -- "$@" "$_f"
     done
   done
+  while IFS= read -r _d; do
+    [ -n "$_d" ] && set -- "$@" "$_d"
+  done <<EOF
+$(app_extra_dirs "$_p")
+EOF
   [ $# -gt 0 ] || return 0
   _out=$(bb du -sk "$@" 2>/dev/null | bb awk -v ext="$EXT_DATA/" '
     {
@@ -157,10 +201,11 @@ app_measure() {
       else if (p ~ /\.(log|tmp|temp)$/ || p ~ /\.log\.[0-9]+$/) l += n
       else if (index(p, ext) == 1) e += n
       else if (p ~ /\/cache$/ || p ~ /\/code_cache$/) c += n
+      else x += n
     }
-    END { printf "%d %d %d %d %d", c + 0, e + 0, w + 0, t + 0, l + 0 }')
+    END { printf "%d %d %d %d %d %d", c + 0, e + 0, w + 0, t + 0, l + 0, x + 0 }')
   set -- $_out
-  A_CACHE=${1:-0}; A_EXT=${2:-0}; A_WEB=${3:-0}; A_THUMB=${4:-0}; A_LOG=${5:-0}
+  A_CACHE=${1:-0}; A_EXT=${2:-0}; A_WEB=${3:-0}; A_THUMB=${4:-0}; A_LOG=${5:-0}; A_EXTRA=${6:-0}
 }
 
 collect_clean_dirs() {
@@ -183,6 +228,7 @@ collect_clean_dirs() {
       [ -d "$_d" ] && printf '%s\n' "$_d" >> "$_out"
     done
   fi
+  app_extra_dirs "$_p" | while IFS= read -r _d; do printf '%s\n' "$_d" >> "$_out"; done
 }
 file_list_kb() {
   _flb="$1"
@@ -279,7 +325,7 @@ orphan_pkgs() {
   [ "$INSTALL_FAILED" = 1 ] && return 0
   _cand="$DATA/.cand.$$"
   : > "$_cand"
-  for _root in "$CE_ROOT" "$DE_ROOT" "$EXT_DATA" "$EXT_OBB" "$EXT_MEDIA"; do
+  for _root in "$CE_ROOT" "$DE_ROOT" "$EXT_DATA" "$EXT_OBB" "$EXT_MEDIA" "$EXT_ROOT"; do
     [ -d "$_root" ] || continue
     for _d in "$_root"/*; do
       [ -d "$_d" ] || continue
@@ -309,7 +355,7 @@ cmd_list_residual() {
   : > "$_tmp"; : > "$_paths"
   _orphans=$(orphan_pkgs | tr '\n' ' ')
   for _p in $_orphans; do
-    for _root in "$CE_ROOT" "$DE_ROOT" "$EXT_DATA" "$EXT_OBB" "$EXT_MEDIA"; do
+    for _root in "$CE_ROOT" "$DE_ROOT" "$EXT_DATA" "$EXT_OBB" "$EXT_MEDIA" "$EXT_ROOT"; do
       _path="$_root/$_p"
       [ -d "$_path" ] || continue
       case "$_seenp" in *"|$_path|"*) continue ;; esac
@@ -369,7 +415,7 @@ clean_residual_impl() {
     valid_pkg "$_p" || continue
     is_installed "$_p" && continue
     _p_freed=0; _any=0; _seen=""
-    for _root in "$CE_ROOT" "$DE_ROOT" "$EXT_DATA" "$EXT_OBB" "$EXT_MEDIA"; do
+    for _root in "$CE_ROOT" "$DE_ROOT" "$EXT_DATA" "$EXT_OBB" "$EXT_MEDIA" "$EXT_ROOT"; do
       _path="$_root/$_p"
       case "|$_seen|" in *"|$_path|"*) continue ;; esac
       [ -e "$_path" ] || continue
@@ -428,6 +474,70 @@ cmd_list_modules() {
     [ -f "$_d/module.prop" ] && continue
     echo "mysys|broken|$_id|$(dir_kb "$_d")"
   done
+  cmd_list_legacy
+  cmd_list_disabled
+}
+# 已停用且仍占用 >=100MB 的应用（仅手动确认清空数据）
+cmd_list_disabled() {
+  if [ "$TEST_MODE" = 1 ]; then
+    _dlist="$SSQ_TEST_DISABLED"
+  else
+    _dlist=$(pm list packages -d 2>/dev/null | sed 's/^package://')
+  fi
+  _min=102400
+  [ "$TEST_MODE" = 1 ] && _min=64
+  for _p in $_dlist; do
+    valid_pkg "$_p" || continue
+    _k=0
+    for _root in "$CE_ROOT" "$DE_ROOT" "$EXT_DATA" "$EXT_OBB" "$EXT_MEDIA" "$EXT_ROOT"; do
+      [ -d "$_root/$_p" ] && _k=$((_k + $(dir_kb "$_root/$_p")))
+    done
+    [ "$_k" -ge "$_min" ] || continue
+    echo "disabled|$_p|$_k"
+  done
+}
+cmd_clean_disabled() {
+  _p=${1:-}
+  valid_pkg "$_p" || { echo ok=0; echo "err=无效包名"; return; }
+  if [ "$TEST_MODE" = 1 ]; then
+    case " ${SSQ_TEST_DISABLED:-} " in *" $_p "*) ;; *) echo ok=0; echo "err=应用未停用"; return ;; esac
+  else
+    pm list packages -d 2>/dev/null | sed 's/^package://' | grep -Fxq "$_p" || { echo ok=0; echo "err=应用未停用"; return; }
+  fi
+  _k1=0
+  for _root in "$CE_ROOT" "$DE_ROOT" "$EXT_DATA" "$EXT_OBB" "$EXT_MEDIA" "$EXT_ROOT"; do
+    [ -d "$_root/$_p" ] && _k1=$((_k1 + $(dir_kb "$_root/$_p")))
+  done
+  for _root in "$CE_ROOT" "$DE_ROOT" "$EXT_DATA" "$EXT_OBB" "$EXT_MEDIA" "$EXT_ROOT"; do
+    [ -d "$_root/$_p" ] && rm -rf "$_root/$_p" 2>/dev/null
+  done
+  _k2=0
+  for _root in "$CE_ROOT" "$DE_ROOT" "$EXT_DATA" "$EXT_OBB" "$EXT_MEDIA" "$EXT_ROOT"; do
+    [ -d "$_root/$_p" ] && _k2=$((_k2 + $(dir_kb "$_root/$_p")))
+  done
+  _d=$((_k1 - _k2)); [ "$_d" -lt 0 ] && _d=0
+  echo ok=1
+  echo "freed=$_d"
+}
+# /data/adb 下没有对应已安装模块、也未被任何模块脚本引用的旧数据目录（仅手动确认清理）
+cmd_list_legacy() {
+  [ -d "$ADB_ROOT" ] || return 0
+  _refs="$DATA/.refs.$"
+  { cat "$ADB_ROOT"/modules/*/*.sh "$ADB_ROOT"/modules/*/*/*.sh "$ADB_ROOT"/service.d/*.sh "$ADB_ROOT"/post-fs-data.d/*.sh 2>/dev/null; } \
+    | grep -o "/data/adb/[A-Za-z0-9._-][A-Za-z0-9._-]*" 2>/dev/null | sed 's#^/data/adb/##' | bb sort -u > "$_refs"
+  for _d in "$ADB_ROOT"/*; do
+    [ -d "$_d" ] || continue
+    [ -L "$_d" ] && continue
+    _n=${_d##*/}
+    case "$_n" in MelonCode|modules|modules_update|service.d|post-fs-data.d|ksu|magisk|lspd|mazoku|riru|zygisksu|ssq_cleaner) continue ;; esac
+    is_reserved_modname "$_n" && continue
+    [ -e "$ADB_ROOT/modules/$_n" ] && continue
+    grep -Fxq "$_n" "$_refs" 2>/dev/null && continue
+    _k=$(dir_kb "$_d")
+    [ "$_k" -ge 64 ] || continue
+    echo "legacy|$_n|$_k"
+  done
+  rm -f "$_refs" 2>/dev/null
 }
 clean_module_junk_impl() {
   MODJ_FREED=0; MODJ_COUNT=0
@@ -452,6 +562,19 @@ cmd_clean_module_junk() {
   echo "freed=$MODJ_FREED"
   echo "cleaned=$MODJ_COUNT"
 }
+cmd_clean_legacy() {
+  _n=${1:-}
+  case "$_n" in ''|.|..|*/*|.*|MelonCode|modules|modules_update|service.d|post-fs-data.d|ksu|magisk|lspd|mazoku|riru|zygisksu|ssq_cleaner) echo ok=0; echo "err=不允许清理"; return ;; esac
+  is_reserved_modname "$_n" && { echo ok=0; echo "err=不允许清理"; return; }
+  [ -d "$ADB_ROOT/$_n" ] || { echo ok=0; echo "err=目录不存在"; return; }
+  [ -e "$ADB_ROOT/modules/$_n" ] && { echo ok=0; echo "err=模块仍在使用"; return; }
+  _k1=$(dir_kb "$ADB_ROOT/$_n")
+  rm -rf "$ADB_ROOT/$_n" 2>/dev/null
+  _k2=0; [ -e "$ADB_ROOT/$_n" ] && _k2=$(dir_kb "$ADB_ROOT/$_n")
+  _diff=$((_k1 - _k2)); [ "$_diff" -lt 0 ] && _diff=0
+  echo ok=1
+  echo "freed=$_diff"
+}
 
 # ===== 底层垃圾 =====
 lowlevel_dirs() {
@@ -460,20 +583,22 @@ lowlevel_dirs() {
     "$LL_ROOT/log" "$LL_ROOT/log_temp" "$LL_ROOT/log_wifi_temp" \
     "$LL_ROOT/mdlog" "$LL_ROOT/bt_log" "$LL_ROOT/bootchart" \
     "$LL_ROOT/dumpsys" "$LL_ROOT/cache" "$LL_ROOT/vendor/log" \
-    "$LL_ROOT/core" "$LL_ROOT/system/appCrashes" "$LL_ROOT/dumpstate"
+    "$LL_ROOT/core" "$LL_ROOT/system/appCrashes" "$LL_ROOT/dumpstate" \
+    "$LL_ROOT/misc/bluetooth/logs" "$LL_ROOT/misc/bluetooth/cached_hci" \
+    "$LL_ROOT/vendor/aee_exp" "$LL_ROOT/vendor/cam_alog" "$LL_ROOT/vendor/cam_ulog" \
+    "$LL_ROOT/aee_exp" "$LL_ROOT/persist_log" "$LL_ROOT/oplusbootstats" \
+    "$LL_ROOT/misc/mac-dfm-core-cache" "$LL_ROOT/misc/mac-dfm-image-cache" \
+    "$LL_ROOT/debuglogger" "$LL_ROOT/ramdump" "$LL_ROOT/connsyslog" \
+    "$LL_ROOT/vendor/connsyslog" "$LL_ROOT/vendor/camera_dump" \
+    "$LL_ROOT/vendor/camera_remote_dump" "$LL_ROOT/vendor/dipdebug" \
+    "$LL_ROOT/vendor/core" "$LL_ROOT/vendor/dumpsys" "$LL_ROOT/vendor/battery" \
+    "$LL_ROOT/oplus/heapdump" "$LL_ROOT/adb/ksu/log" "$LL_ROOT/local/tmp" \
+    "$LL_ROOT/ota_package/OTA" "$LL_ROOT/gsi/ota"
 }
 media_thumb_dirs() {
-  printf '%s\n' "$EXT_ROOT/DCIM/.thumbnails" "$EXT_ROOT/.thumbnails" "$EXT_ROOT/Pictures/.thumbnails"
+  printf '%s\n' "$EXT_ROOT/DCIM/.thumbnails" "$EXT_ROOT/.thumbnails" "$EXT_ROOT/Pictures/.thumbnails" "$EXT_ROOT/.FileManagerRecycler" "$EXT_ROOT/MT2/.recycle"
 }
 tmp_junk_list() {
-  _base="$LL_ROOT/local/tmp"
-  if [ -d "$_base" ]; then
-    for _pat in '*.log' '*.tmp' '*.dmp' 'core.[0-9]*' '*.hprof'; do
-      for _f in "$_base"/$_pat; do
-        [ -f "$_f" ] && printf '%s\n' "$_f"
-      done
-    done
-  fi
   _base="$EXT_ROOT/Download"
   if [ -d "$_base" ]; then
     for _pat in '*.log' '*.tmp' '*.dmp'; do
@@ -546,10 +671,42 @@ cmd_clean_lowlevel() {
   echo "cleaned=$LL_COUNT"
 }
 
+# ===== 深度瘦身执行（列表式目录）=====
+dirs_measure() {
+  set --
+  while IFS= read -r _d; do [ -n "$_d" ] && [ -d "$_d" ] && set -- "$@" "$_d"; done
+  [ $# -gt 0 ] || { echo "0 0"; return; }
+  bb du -sk "$@" 2>/dev/null | bb awk '{ if ($1 > 4) c++; s += $1 } END { print s + 0, c + 0 }'
+}
+dirs_wipe() {
+  while IFS= read -r _d; do
+    [ -n "$_d" ] || continue
+    [ -d "$_d" ] || continue
+    [ -L "$_d" ] && continue
+    rm -rf "$_d"/* "$_d"/.[!.]* "$_d"/..?* 2>/dev/null
+  done
+}
+proot_clean_impl() {
+  _m=$(proot_cache_dirs | dirs_measure); _k1=${_m%% *}; _c1=${_m##* }
+  proot_cache_dirs | dirs_wipe
+  _m2=$(proot_cache_dirs | dirs_measure); _k2=${_m2%% *}
+  PROOT_FREED=$((_k1 - _k2)); [ "$PROOT_FREED" -lt 0 ] && PROOT_FREED=0
+  PROOT_COUNT=${_c1:-0}
+}
+anddata_clean_impl() {
+  _m=$(anddata_cache_dirs | dirs_measure); _k1=${_m%% *}
+  anddata_cache_dirs | dirs_wipe
+  _m2=$(anddata_cache_dirs | dirs_measure); _k2=${_m2%% *}
+  ANDD_FREED=$((_k1 - _k2)); [ "$ANDD_FREED" -lt 0 ] && ANDD_FREED=0
+}
+
 # ===== 共享存储瘦身：安装包 + 空目录（跳过 Android/ 与隐藏目录）=====
-ext_apk_find() {
+ext_junk_find() {
   bb find "$EXT_ROOT" -mindepth 1 \( -name Android -o -name '.*' \) -prune -o -type f \
-    \( -iname '*.apk' -o -iname '*.apks' -o -iname '*.apkm' -o -iname '*.xapk' \) -print0 2>/dev/null > "$1"
+    \( -iname '*.apk' -o -iname '*.apks' -o -iname '*.apkm' -o -iname '*.xapk' \
+       -o -iname '*.log' -o -iname '*.log.[0-9]*' -o -iname '*.tmp' -o -iname '*.dmp' \
+       -o -iname '*.hprof' -o -iname '*.part' -o -iname '*.crdownload' \
+       -o -iname '*.downloading' -o -iname '*.stackdump' \) -print0 2>/dev/null > "$1"
 }
 ext_empty_find() {
   bb find "$EXT_ROOT" -mindepth 1 -depth -type d -empty 2>/dev/null > "$1"
@@ -565,7 +722,7 @@ ext_apk_rm() {
 ext_clean_impl() {
   EXT_FREED=0; EXT_APK=0; EXT_EMPTY=0
   _lf="$DATA/.apkl.$$"
-  ext_apk_find "$_lf"
+  ext_junk_find "$_lf"
   if [ -s "$_lf" ]; then
     EXT_APK=$(bb tr -cd '\000' < "$_lf" | bb wc -c | bb awk '{ print $1 + 0 }')
     EXT_FREED=$(ext_apk_du "$_lf" | bb awk '{ s += $1 } END { print s + 0 }')
@@ -627,7 +784,14 @@ cmd_clean_all() {
   ll_clean_impl
   [ "$WORKER_MODE" = "1" ] && task_state running clean-all 84 "瘦身：安装包与空目录"
   ext_clean_impl
-  _freed=$((_appfreed + RES_FREED + MODJ_FREED + LL_FREED + EXT_FREED))
+  [ "$WORKER_MODE" = "1" ] && task_state running clean-all 90 "瘦身：终端 rootfs 缓存"
+  proot_clean_impl
+  [ "$WORKER_MODE" = "1" ] && task_state running clean-all 96 "瘦身：Android/data 缓存"
+  anddata_clean_impl
+  if [ "$TEST_MODE" = 0 ]; then
+    pm trim-caches 1024G >/dev/null 2>&1
+  fi
+  _freed=$((_appfreed + RES_FREED + MODJ_FREED + LL_FREED + EXT_FREED + PROOT_FREED + ANDD_FREED))
   echo ok=1
   echo "freed=$_freed"
   echo "apps=$_appcount"
@@ -641,6 +805,9 @@ cmd_clean_all() {
   echo "apkFreed=$EXT_FREED"
   echo "apkCount=$EXT_APK"
   echo "emptyCount=$EXT_EMPTY"
+  echo "prootFreed=$PROOT_FREED"
+  echo "prootCount=$PROOT_COUNT"
+  echo "anddataFreed=$ANDD_FREED"
 }
 
 # ===== 设置项 =====
@@ -806,8 +973,8 @@ scan_worker() {
     [ -n "$_p" ] || continue
     _i=$((_i + 1))
     app_measure "$_p"
-    _tot=$((A_CACHE + A_EXT + A_WEB + A_THUMB + A_LOG))
-    printf 'app\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$_p" "$_tot" "$A_CACHE" "$A_EXT" "$A_WEB" "$A_THUMB" "$A_LOG" >> "$_stmp"
+    _tot=$((A_CACHE + A_EXT + A_WEB + A_THUMB + A_LOG + A_EXTRA))
+    printf 'app\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$_p" "$_tot" "$A_CACHE" "$A_EXT" "$A_WEB" "$A_THUMB" "$A_LOG" "$A_EXTRA" >> "$_stmp"
     if [ $((_i % 2)) -eq 0 ] || [ "$_i" = "$_total" ]; then
       task_state running scan "$(( 2 + _i * 78 / _den ))" "扫描应用 $_i/$_total"
     fi
@@ -830,7 +997,7 @@ scan_worker() {
 cmd_task_start() {
   _kind=${1:-}; shift
   case "$_kind" in
-    scan|clean-app|clean-all|clean-residual|clean-module-junk|clean-lowlevel) ;;
+    scan|clean-app|clean-all|clean-residual|clean-module-junk|clean-lowlevel|clean-legacy|clean-disabled) ;;
     *) echo ok=0; echo "err=未知任务"; return ;;
   esac
   if [ -f "$TASK_LOCK" ]; then
@@ -913,6 +1080,16 @@ _worker_main() {
     clean-lowlevel)
       task_state running clean-lowlevel 30 "清理底层垃圾"
       cmd_clean_lowlevel > "$TASK_OUT.tmp.$$" 2>/dev/null
+      _finish_worker
+      ;;
+    clean-legacy)
+      task_state running clean-legacy 30 "清理旧模块数据"
+      cmd_clean_legacy "${1:-}" > "$TASK_OUT.tmp.$$" 2>/dev/null
+      _finish_worker
+      ;;
+    clean-disabled)
+      task_state running clean-disabled 30 "清空停用应用数据"
+      cmd_clean_disabled "${1:-}" > "$TASK_OUT.tmp.$$" 2>/dev/null
       _finish_worker
       ;;
     *)

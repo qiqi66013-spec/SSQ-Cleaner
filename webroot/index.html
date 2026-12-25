@@ -111,7 +111,7 @@ h1{font-size:22px;font-weight:800;margin:0;letter-spacing:.4px;white-space:nowra
     <div id="sumTotal" class="hero-big">—</div>
     <div id="sumMeta" class="hero-meta">等待扫描</div>
     <button id="slimBtn" class="slim-btn" type="button"><span class="slim-ico">✦</span><span>全局瘦身</span></button>
-    <div class="hero-tip">缓存 · 残留 · 模块垃圾 · 底层垃圾 · 安装包 · 空目录 一键清完</div>
+    <div class="hero-tip">缓存 · 插件/终端缓存 · 残留 · 底层垃圾 · 安装包 · 空目录 一键清完</div>
   </section>
 
   <section class="card fold" id="foldApps">
@@ -134,6 +134,7 @@ h1{font-size:22px;font-weight:800;margin:0;letter-spacing:.4px;white-space:nowra
     <div class="fold-body">
       <div class="body-actions"><button id="cleanResBtn" class="pill" type="button">清理全部</button></div>
       <div id="resList" class="list"><div class="empty">扫描中…</div></div>
+      <div class="hint">「已停用应用」行需手动确认清空数据，不参与全局瘦身</div>
     </div>
   </section>
 
@@ -145,7 +146,7 @@ h1{font-size:22px;font-weight:800;margin:0;letter-spacing:.4px;white-space:nowra
     <div class="fold-body">
       <div class="body-actions"><button id="cleanModBtn" class="pill" type="button">清理安全项</button></div>
       <div id="modList" class="list"><div class="empty">扫描中…</div></div>
-      <div class="hint">只清理 /data/adb/modules 下缺少 module.prop 的损坏目录；已安装模块与其他模块的数据目录完全不动</div>
+      <div class="hint">自动清理 /data/adb/modules 下缺少 module.prop 的损坏目录；「疑似旧模块 / 脚本数据」需逐个手动确认，不参与全局瘦身；已安装模块数据不动</div>
     </div>
   </section>
 
@@ -190,7 +191,7 @@ h1{font-size:22px;font-weight:800;margin:0;letter-spacing:.4px;white-space:nowra
   var DATA_DIR = window.SSQ_CLEANER_DATA || "/data/adb/ssq_cleaner";
   var st = {
     opts: { ext: "1", logs: "1", stop: "1" },
-    apps: [], residual: [], modsSys: [], ll: [],
+    apps: [], residual: [], disabled: [], modsSys: [], modsLegacy: [], ll: [],
     scanning: false, busy: false, pendingScan: false
   };
 
@@ -384,6 +385,7 @@ h1{font-size:22px;font-weight:800;margin:0;letter-spacing:.4px;white-space:nowra
           webKb: Number(f[5]) || 0,
           thumbKb: Number(f[6]) || 0,
           logKb: Number(f[7]) || 0,
+          extraKb: Number(f[8]) || 0,
           label: f[1]
         });
       }
@@ -419,13 +421,22 @@ h1{font-size:22px;font-weight:800;margin:0;letter-spacing:.4px;white-space:nowra
     });
     return arr;
   }
+  function parseDisabled(out){
+    var arr = [];
+    String(out || "").split(/\r?\n/).forEach(function(line){
+      var f = line.split("|");
+      if (f[0] === "disabled" && f[1]) arr.push({ pkg: f[1], kb: Number(f[2]) || 0 });
+    });
+    return arr;
+  }
   function parseMods(out){
-    var sys = [];
+    var sys = [], legacy = [];
     String(out || "").split(/\r?\n/).forEach(function(line){
       var f = line.split("|");
       if (f[0] === "mysys" && f[2]) sys.push({ type: f[1], name: f[2], kb: Number(f[3]) || 0 });
+      else if (f[0] === "legacy" && f[1]) legacy.push({ name: f[1], kb: Number(f[2]) || 0 });
     });
-    return sys;
+    return { sys: sys, legacy: legacy };
   }
   function parseLL(out){
     var arr = [];
@@ -448,7 +459,10 @@ h1{font-size:22px;font-weight:800;margin:0;letter-spacing:.4px;white-space:nowra
     enrichApps(apps);
     st.apps = apps;
     st.residual = parseRes(sec.residual.join("\n"));
-    st.modsSys = parseMods(sec.modules.join("\n"));
+    st.disabled = parseDisabled(sec.residual.join("\n"));
+    var mm = parseMods(sec.modules.join("\n"));
+    st.modsSys = mm.sys;
+    st.modsLegacy = mm.legacy;
     st.ll = parseLL(sec.lowlevel.join("\n"));
     banner("");
     renderAll();
@@ -457,13 +471,15 @@ h1{font-size:22px;font-weight:800;margin:0;letter-spacing:.4px;white-space:nowra
   function sumApps(){ return st.apps.reduce(function(s, a){ return s + a.kb; }, 0); }
   function sumRes(){ return st.residual.reduce(function(s, a){ return s + a.kb; }, 0); }
   function sumModSys(){ return st.modsSys.reduce(function(s, a){ return s + a.kb; }, 0); }
+  function sumLegacy(){ return st.modsLegacy.reduce(function(s, a){ return s + a.kb; }, 0); }
   function sumLL(){ return st.ll.reduce(function(s, a){ return s + a.kb; }, 0); }
   function sumBase(){ return sumApps() + sumRes() + sumModSys() + sumLL(); }
 
   function renderSummary(){
     el("sumTotal").textContent = fmtKB(sumBase());
     el("sumMeta").textContent = "缓存 " + fmtKB(sumApps()) + " · 残留 " + fmtKB(sumRes()) +
-      " · 模块 " + fmtKB(sumModSys()) + " · 底层 " + fmtKB(sumLL());
+      " · 模块 " + fmtKB(sumModSys()) + " · 底层 " + fmtKB(sumLL()) +
+      (st.modsLegacy.length ? " · 旧模块 " + fmtKB(sumLegacy()) : "");
   }
 
   function renderAppList(){
@@ -504,28 +520,42 @@ h1{font-size:22px;font-weight:800;margin:0;letter-spacing:.4px;white-space:nowra
   }
   function renderResList(){
     var box = el("resList");
-    el("resCount").textContent = String(st.residual.length);
+    el("resCount").textContent = String(st.residual.length + st.disabled.length);
     el("resSum").textContent = fmtKB(sumRes());
     el("cleanResBtn").disabled = !st.residual.length;
-    if (!st.residual.length) { box.innerHTML = '<div class="empty">无卸载残留</div>'; return; }
-    box.innerHTML = st.residual.slice().sort(function(a, b){ return b.kb - a.kb; }).map(function(r){
+    if (!st.residual.length && !st.disabled.length) { box.innerHTML = '<div class="empty">无卸载残留</div>'; return; }
+    var html = st.residual.slice().sort(function(a, b){ return b.kb - a.kb; }).map(function(r){
       return '<div class="row" data-pkg="' + esc(r.pkg) + '" data-kb="' + r.kb + '">' +
         '<div class="row-main"><div class="app-name">' + esc(r.pkg) + '</div><div class="row-sub">' + esc(resTags(r.paths)) + ' · 点击清理</div></div>' +
         '<div class="row-size">' + fmtKB(r.kb) + '</div></div>';
     }).join("");
+    st.disabled.slice().sort(function(a, b){ return b.kb - a.kb; }).forEach(function(d){
+      html += '<div class="row" data-disabled="1" data-pkg="' + esc(d.pkg) + '" data-kb="' + d.kb + '">' +
+        '<div class="row-main"><div class="app-name">' + esc(d.pkg) + '</div><div class="row-sub">已停用应用 · 点击清空数据</div></div>' +
+        '<div class="row-size">' + fmtKB(d.kb) + '</div></div>';
+    });
+    box.innerHTML = html;
   }
 
   function renderModList(){
     var box = el("modList");
-    el("modCount").textContent = String(st.modsSys.length);
-    el("modSum").textContent = fmtKB(sumModSys());
+    var total = st.modsSys.length + st.modsLegacy.length;
+    el("modCount").textContent = String(total);
+    el("modSum").textContent = fmtKB(sumModSys() + sumLegacy());
     el("cleanModBtn").disabled = !st.modsSys.length;
-    if (!st.modsSys.length) { box.innerHTML = '<div class="empty">无模块残留</div>'; return; }
-    box.innerHTML = st.modsSys.map(function(m){
-      return '<div class="row" data-name="' + esc(m.name) + '" data-kb="' + m.kb + '">' +
+    if (!total) { box.innerHTML = '<div class="empty">无模块残留</div>'; return; }
+    var html = "";
+    st.modsSys.forEach(function(m){
+      html += '<div class="row" data-name="' + esc(m.name) + '" data-kb="' + m.kb + '">' +
         '<div class="row-main"><div class="app-name">' + esc(m.name) + '</div><div class="row-sub">损坏模块目录 · 点击清理</div></div>' +
         '<div class="row-size">' + fmtKB(m.kb) + '</div></div>';
-    }).join("");
+    });
+    st.modsLegacy.forEach(function(m){
+      html += '<div class="row" data-legacy="1" data-name="' + esc(m.name) + '" data-kb="' + m.kb + '">' +
+        '<div class="row-main"><div class="app-name">' + esc(m.name) + '</div><div class="row-sub">疑似旧模块 / 脚本数据 · 点击确认清理</div></div>' +
+        '<div class="row-size">' + fmtKB(m.kb) + '</div></div>';
+    });
+    box.innerHTML = html;
   }
 
   function renderLLList(){
@@ -627,6 +657,7 @@ h1{font-size:22px;font-weight:800;margin:0;letter-spacing:.4px;white-space:nowra
       row("日志 / 临时文件", app.logKb) +
       row("缩略图", app.thumbKb) +
       row("外部缓存", app.extKb) +
+      row("插件 / 离线缓存", app.extraKb) +
       row("可清理合计", app.kb, true) +
       '<div class="sheet-btns"><button type="button" data-close="1">取消</button>' +
       '<button type="button" class="green" id="doCleanAppBtn">深度清理（保留数据）</button></div></div>'
@@ -672,6 +703,19 @@ h1{font-size:22px;font-weight:800;margin:0;letter-spacing:.4px;white-space:nowra
         } else errorSheet("清理失败", (r && r.message) || "清理失败");
       }, true);
   }
+  function confirmCleanDisabled(pkg, kb){
+    confirmSheet("清空已停用应用数据",
+      '<div class="note warn">将清空已停用应用 <b>' + esc(pkg) + '</b> 的全部数据（约 <b>' + fmtKB(kb) + '</b>，含登录状态与文件）。<br>应用仍保持停用，不会被卸载。确认继续？</div>',
+      "清空", async function(){
+        var r = await runSimpleTask("清空停用应用数据", "clean-disabled", pkg, "正在清空…");
+        if (r && r.done) {
+          var kv = parseKV(r.out);
+          if (kv.ok === "1") { closeSheet(); showToast("已清空 " + fmtKB(kv.freed)); scanAll(true, false); return; }
+          errorSheet("清理失败", kv.err || "清理失败");
+        } else errorSheet("清理失败", (r && r.message) || "清理失败");
+      }, true);
+  }
+
   function confirmCleanModuleSys(kb){
     confirmSheet("清理模块垃圾",
       '<div class="note warn">将清理缺失 module.prop 的损坏模块目录（约 <b>' + fmtKB(kb) + '</b>）。<br>不会动待生效更新（modules_update）、待卸载（remove）模块，也不会动其他模块的数据目录。</div>',
@@ -684,6 +728,19 @@ h1{font-size:22px;font-weight:800;margin:0;letter-spacing:.4px;white-space:nowra
         } else errorSheet("清理失败", (r && r.message) || "清理失败");
       }, true);
   }
+  function confirmCleanLegacy(name, kb){
+    confirmSheet("清理旧模块数据",
+      '<div class="note warn">确认删除 <b>/data/adb/' + esc(name) + '</b>（' + fmtKB(kb) + '）？<br>它没有对应已安装模块、也未被任何模块脚本引用，请确认不是你还在用的脚本数据。</div>',
+      "删除", async function(){
+        var r = await runSimpleTask("清理旧模块数据", "clean-legacy", name, "正在清理旧模块数据…");
+        if (r && r.done) {
+          var kv = parseKV(r.out);
+          if (kv.ok === "1") { closeSheet(); showToast("已清理 " + fmtKB(kv.freed)); scanAll(true, false); return; }
+          errorSheet("清理失败", kv.err || "清理失败");
+        } else errorSheet("清理失败", (r && r.message) || "清理失败");
+      }, true);
+  }
+
   function confirmCleanLL(){
     confirmSheet("清理底层垃圾",
       '<div class="note warn">将清理 ANR、tombstone、DropBox、系统日志、媒体缩略图与临时日志文件（约 <b>' + fmtKB(sumLL()) + '</b>），并清空 logcat、释放内核缓存。</div>',
@@ -705,8 +762,9 @@ h1{font-size:22px;font-weight:800;margin:0;letter-spacing:.4px;white-space:nowra
       '应用缓存 / 日志 / 缩略图 ' + fmtKB(sumApps()) + '<br>' +
       '卸载残留 ' + fmtKB(sumRes()) + '<br>' +
       '损坏模块目录 ' + fmtKB(sumModSys()) + '<br>' +
-      '底层垃圾 ' + fmtKB(sumLL()) + '<br>' +
-      '共享存储安装包 / 空目录（实时扫描）<br>' +
+      '底层 / 内核垃圾 ' + fmtKB(sumLL()) + '<br>' +
+      '共享存储安装包 / 垃圾文件 / 空目录 / 回收站 + OTA 包（实时扫描）<br>' +
+      '终端 rootfs 缓存 + Android/data 外部缓存（实时扫描）<br>' +
       '<b>预计释放 ' + fmtKB(total) + ' 以上</b></div>' +
       '<div class="note">保留登录账号、聊天记录与应用数据；不会卸载应用；不清理图片、视频、文档；其他模块的数据目录不受影响。</div>';
     confirmSheet("全局瘦身", body, "开始瘦身", async function(){
@@ -725,9 +783,11 @@ h1{font-size:22px;font-weight:800;margin:0;letter-spacing:.4px;white-space:nowra
             '<div class="kv-row"><span>应用缓存（' + esc(kv.apps || 0) + ' 个）</span><b>' + fmtKB(kv.appFreed) + '</b></div>' +
             '<div class="kv-row"><span>卸载残留（' + esc(kv.residual || 0) + ' 项）</span><b>' + fmtKB(kv.resFreed) + '</b></div>' +
             '<div class="kv-row"><span>模块垃圾（' + esc(kv.modules || 0) + ' 项）</span><b>' + fmtKB(kv.modFreed) + '</b></div>' +
-            '<div class="kv-row"><span>底层垃圾</span><b>' + fmtKB(kv.llFreed) + '</b></div>' +
-            '<div class="kv-row"><span>安装包（' + esc(kv.apkCount || 0) + ' 个）</span><b>' + fmtKB(kv.apkFreed) + '</b></div>' +
+            '<div class="kv-row"><span>底层 / 内核垃圾</span><b>' + fmtKB(kv.llFreed) + '</b></div>' +
+            '<div class="kv-row"><span>安装包 / 垃圾文件（' + esc(kv.apkCount || 0) + ' 个）</span><b>' + fmtKB(kv.apkFreed) + '</b></div>' +
             '<div class="kv-row"><span>空目录（' + esc(kv.emptyCount || 0) + ' 个）</span><b>已清理</b></div>' +
+            '<div class="kv-row"><span>终端缓存（' + esc(kv.prootCount || 0) + ' 处）</span><b>' + fmtKB(kv.prootFreed) + '</b></div>' +
+            '<div class="kv-row"><span>外部缓存（Android/data）</span><b>' + fmtKB(kv.anddataFreed) + '</b></div>' +
             '<div class="note">账号与聊天记录均已保留；图片 / 视频 / 文档未动；其他模块数据不受影响。</div>' +
             '<div class="sheet-btns"><button type="button" class="green" data-close="1">完成</button></div>'
           );
@@ -811,14 +871,19 @@ h1{font-size:22px;font-weight:800;margin:0;letter-spacing:.4px;white-space:nowra
       var row = e.target.closest ? e.target.closest(".row") : null;
       if (!row) return;
       var pkg = row.getAttribute("data-pkg");
-      if (pkg) confirmCleanResidual(pkg, Number(row.getAttribute("data-kb")) || 0);
+      if (!pkg) return;
+      var kb = Number(row.getAttribute("data-kb")) || 0;
+      if (row.getAttribute("data-disabled") === "1") confirmCleanDisabled(pkg, kb);
+      else confirmCleanResidual(pkg, kb);
     });
     el("modList").addEventListener("click", function(e){
       var row = e.target.closest ? e.target.closest(".row") : null;
       if (!row) return;
       var name = row.getAttribute("data-name");
       var kb = Number(row.getAttribute("data-kb")) || 0;
-      if (name) confirmCleanModuleSys(kb);
+      if (!name) return;
+      if (row.getAttribute("data-legacy") === "1") confirmCleanLegacy(name, kb);
+      else confirmCleanModuleSys(kb);
     });
     el("appSearch").addEventListener("input", function(){
       window.clearTimeout(searchTimer);
